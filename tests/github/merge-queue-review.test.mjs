@@ -43,7 +43,27 @@ describe('Merge-queue review contracts', () => {
     assert.equal(inventory.repositories.length, 21);
     validatePolicy(policy);
     validateRequiredChecks(policy, inventory);
-    assert.deepEqual(Object.keys(policy.required_checks_by_repository), ['.github', 'livingproof-booster-t1', 'livingproof-sim-gazebo', 'livingproof-unitree-g1', 'livingproof-unitree-go1', 'verification-reports-action']);
+    assert.deepEqual(Object.keys(policy.required_checks_by_repository), [
+      '.github',
+      'capability-verifier',
+      'collaboration-guidelines',
+      'living-proof-labs.github.io',
+      'livingproof',
+      'livingproof-booster-t1',
+      'livingproof-capability-report',
+      'livingproof-common',
+      'livingproof-evaluator',
+      'livingproof-evaluator-run',
+      'livingproof-evaluator-scenario',
+      'livingproof-sim-gazebo',
+      'livingproof-sim-mujoco',
+      'livingproof-unitree-g1',
+      'livingproof-unitree-go1',
+      'livingproof-worlds',
+      'robot-capability-specs',
+      'verification-reports-action',
+      'website',
+    ]);
     assert.deepEqual(Object.keys(policy.merge_queue_by_repository), inventory.repositories);
     assert.equal(policy.required_checks_by_repository['.github'].strict_required_status_checks_policy, false);
     assert.deepEqual(
@@ -79,22 +99,11 @@ describe('Merge-queue review contracts', () => {
   test('a merge-queue repository without required checks is recorded as pending a merge_group gate', () => {
     // A required context that does not run on merge_group stalls the queue, so
     // these repositories stay unenrolled until a completeness gate exists there.
+    // Every other queued repository is enrolled with its always-running gate.
     const pendingGate = {
-      'capability-verifier': 'no merge_group trigger and no completeness gate',
-      'collaboration-guidelines': 'no merge_group trigger and no completeness gate',
-      'living-proof-labs.github.io': 'no merge_group trigger and no completeness gate',
-      'livingproof': 'no merge_group trigger and no completeness gate',
-      'livingproof-capability-report': 'no merge_group trigger and no completeness gate',
-      'livingproof-common': 'no merge_group trigger and no completeness gate',
-      'livingproof-evaluator': 'no merge_group trigger and no completeness gate',
-      'livingproof-evaluator-health': 'merge_group workflows exist, but no always-running completeness gate',
-      'livingproof-evaluator-run': 'no merge_group trigger and no completeness gate',
-      'livingproof-evaluator-scenario': 'no merge_group trigger and no completeness gate',
-      'livingproof-health': 'no merge_group trigger and no completeness gate',
-      'livingproof-sim-mujoco': 'no merge_group trigger and no completeness gate',
-      'livingproof-worlds': 'no merge_group trigger and no completeness gate',
-      'robot-capability-specs': 'no merge_group trigger and no completeness gate',
-      'website': 'no merge_group trigger and no completeness gate',
+      // Left to Keel: the Health repositories are owned by the Health area.
+      'livingproof-evaluator-health': 'left to Keel: merge_group workflows exist, but no always-running completeness gate',
+      'livingproof-health': 'left to Keel: no merge_group trigger and no completeness gate',
     };
     const queued = Object.keys(policy.merge_queue_by_repository);
     const enrolled = Object.keys(policy.required_checks_by_repository);

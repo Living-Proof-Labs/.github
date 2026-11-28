@@ -194,11 +194,22 @@ every merge-queue repository that already reports one on `merge_group`:
 - `.github` and `verification-reports-action`: `Repository verification gate`
 - `livingproof-booster-t1`, `livingproof-unitree-g1`, and `livingproof-unitree-go1`: `Robot verification gate`
 - `livingproof-sim-gazebo`: `Gazebo verification gate`
+- `capability-verifier`, `collaboration-guidelines`, `living-proof-labs.github.io`, `livingproof`,
+  `livingproof-capability-report`, `livingproof-common`, `livingproof-evaluator`,
+  `livingproof-evaluator-run`, `livingproof-evaluator-scenario`, `livingproof-sim-mujoco`,
+  `livingproof-worlds`, `robot-capability-specs`, and `website`: `Repository verification gate`,
+  an always-running job in the principal verification workflow that needs every
+  verification job and fails on any failure or cancellation. Only skips listed per event in
+  that job's `ALLOWED_SKIPS` pass; jobs that cannot run on `merge_group` (version and manual
+  jobs behind the shared release candidate) are listed there, so the pull-request run is the
+  full enforcement and the merge-group run confirms the combined commit still builds.
+- `livingproof-health` and `livingproof-evaluator-health` are left to Keel (the Health area) and
+  stay unenrolled until each has an always-running completeness gate.
 
 All canonical repositories remain enrolled in merge queues. A required check is
 not added when the repository has no completeness gate, or when that gate does
-not run on `merge_group`; requiring such a context would stall the queue. Those
-remaining repositories need a workflow change before policy enrollment. Checks
+not run on `merge_group`; requiring such a context would stall the queue. The two
+Health repositories need a workflow change before policy enrollment. Checks
 outside the enrolled contracts remain informational; they are not silently
 promoted into blocking requirements.
 

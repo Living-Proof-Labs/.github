@@ -315,17 +315,23 @@ describe('Strict queued required-check candidate', () => {
   // Inline candidate (formerly the #141 livingproof-verification proposal, removed when that
   // repository was archived) keeps strict queued enrollment covered on a registered repository.
   const repo = 'livingproof-worlds';
-  const active = JSON.parse(readFileSync(new URL('../../config/github/repository-policy.json', import.meta.url)));
+  // Repositories enrolled on 29 November 2026 with their always-running merge_group completeness gate.
+  const GATED = ['capability-verifier', 'collaboration-guidelines', 'living-proof-labs.github.io', 'livingproof', 'livingproof-capability-report', 'livingproof-common', 'livingproof-evaluator', 'livingproof-evaluator-run', 'livingproof-evaluator-scenario', 'livingproof-sim-mujoco', 'livingproof-worlds', 'robot-capability-specs', 'website'];
+  const enrolled = JSON.parse(readFileSync(new URL('../../config/github/repository-policy.json', import.meta.url)));
+  // The candidate is judged against the policy as it was before this repository was enrolled.
+  const active = structuredClone(enrolled);
+  delete active.required_checks_by_repository[repo];
   const proposal = { [repo]: { required_status_checks: ['checks', 'bundle-release-engine', 'renovate', 'verification'].map(context => ({ context, integration_id: 15368 })), strict_required_status_checks_policy: true, do_not_enforce_on_create: false } };
   const candidate = () => ({ ...structuredClone(active), required_checks_by_repository: { ...structuredClone(active.required_checks_by_repository), ...structuredClone(proposal) } });
   const fleet = { owner: 'Living-Proof-Labs', repositories: Object.keys(active.merge_queue_by_repository) };
   test('candidate retains all four independent contexts without active enrollment', () => {
     assert.equal(active.required_checks_by_repository[repo], undefined);
     assert.deepEqual(
-      active.required_checks_by_repository['livingproof-sim-gazebo'].required_status_checks,
+      enrolled.required_checks_by_repository['livingproof-sim-gazebo'].required_status_checks,
       [{ context: 'Gazebo verification gate', integration_id: 15368 }],
     );
-    assert.deepEqual(Object.keys(active.required_checks_by_repository).sort(), ['.github', 'livingproof-booster-t1', 'livingproof-sim-gazebo', 'livingproof-unitree-g1', 'livingproof-unitree-go1', 'verification-reports-action']);
+    assert.deepEqual(enrolled.required_checks_by_repository[repo].required_status_checks, [{ context: 'Repository verification gate', integration_id: 15368 }]);
+    assert.deepEqual(Object.keys(enrolled.required_checks_by_repository).sort(), ['.github', ...GATED, 'livingproof-booster-t1', 'livingproof-sim-gazebo', 'livingproof-unitree-g1', 'livingproof-unitree-go1', 'verification-reports-action'].sort());
     assert.deepEqual(proposal[repo].required_status_checks.map(c => c.context), ['checks', 'bundle-release-engine', 'renovate', 'verification']);
     validateRequiredChecks(candidate(), fleet);
   });
