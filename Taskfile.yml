@@ -19,7 +19,7 @@ tasks:
     cmds:
       - bash tools/with-node.sh node tools/docs/check-docs.mjs
   docs:check:live:
-    desc: Check that listed repositories are not archived and listed manual URLs resolve (needs network)
+    desc: Check that listed repositories are not archived, manual URLs resolve and each live manual is the build of its latest release (needs network)
     cmds:
       - bash tools/with-node.sh node tools/docs/check-live-manuals.mjs
   test:

@@ -6,7 +6,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { checkLiveManuals, collectDirectoryTargets } from '../../tools/docs/check-live-manuals.mjs';
+import { checkLiveManuals, checkLiveReleases, collectDirectoryTargets, KNOWN_GAPS, manualTargets } from '../../tools/docs/check-live-manuals.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
@@ -210,4 +210,165 @@ test('a persistent network failure on a manual URL is reported', async () => {
   const result = await checkLiveManuals(ROOT, { fetchImpl, token: '' });
   assert.deepEqual(result.errors, [`${MANUAL}: request failed (socket hang up)`]);
   assert.equal(calls.get(MANUAL), 2);
+});
+
+// Latest release currency: the live manual is the build of the latest release.
+const NOW = Date.parse('2026-11-29T07:00:00Z');
+const OLD = '2026-11-28T00:00:00Z';
+const sha = (n) => n.toString(16).padStart(4, '0').padEnd(40, 'f');
+const REPOS = manualTargets(ROOT).map((target) => target.repo);
+
+// One consistent world: every listed repository released v1.2.3 at one commit and its
+// manual shows exactly that. `changes` replaces a repository's build.json or release.
+function releaseWorld({ builds = {}, releases = {}, provenance = {} } = {}) {
+  const commits = new Map(REPOS.map((repo, index) => [repo, sha(index + 1)]));
+  const calls = [];
+  const fetchImpl = async (url) => {
+    calls.push(url);
+    const manual = url.match(/^https:\/\/docs\.livingprooflabs\.com\/([^/]+)\/build\.json\?live-check=/);
+    if (manual) {
+      const build = manual[1] in builds ? builds[manual[1]] : { source_commit: commits.get(manual[1]), release_tag: 'v1.2.3' };
+      if (typeof build === 'number') return { ok: false, status: build, text: async () => '' };
+      return { ok: true, status: 200, text: async () => (typeof build === 'string' ? build : JSON.stringify(build)) };
+    }
+    const identity = url.match(/^https:\/\/docs\.livingprooflabs\.com\/([^/]+)\/provenance\.json\?live-check=/);
+    if (identity) {
+      if (!(identity[1] in provenance)) return { ok: false, status: 404, text: async () => '' };
+      return { ok: true, status: 200, text: async () => JSON.stringify(provenance[identity[1]]) };
+    }
+    const latest = url.match(/\/repos\/Living-Proof-Labs\/([^/]+)\/releases\/latest$/);
+    if (latest) {
+      const release = releases[latest[1]] ?? { tag_name: 'v1.2.3', published_at: OLD };
+      if (typeof release === 'number') return { ok: false, status: release };
+      return { ok: true, status: 200, json: async () => release };
+    }
+    const commit = url.match(/\/repos\/Living-Proof-Labs\/([^/]+)\/commits\/v1\.2\.3$/);
+    if (commit) return { ok: true, status: 200, json: async () => ({ sha: commits.get(commit[1]) }) };
+    throw new Error(`unexpected request ${url}`);
+  };
+  return { fetchImpl, calls, commits };
+}
+
+const releaseCheck = (world) => checkLiveReleases(ROOT, { fetchImpl: world.fetchImpl, token: '', now: NOW });
+const REPO = 'livingproof-evaluator';
+
+test('only manuals under docs.livingprooflabs.com/<repository>/ are paired with a repository', () => {
+  assert.ok(REPOS.length >= 15);
+  assert.ok(REPOS.includes('livingproof-sim-mujoco'));
+  assert.ok(!REPOS.includes('livingproof'.concat('.github.io')));
+  assert.equal(new Set(REPOS).size, REPOS.length);
+});
+
+test('every manual that shows its latest release passes', async () => {
+  const result = await releaseCheck(releaseWorld());
+  assert.deepEqual(result.errors, []);
+  assert.deepEqual(result.pending, []);
+  assert.equal(result.checked.length, REPOS.length);
+});
+
+test('a manual built from another commit than the latest release fails and names the repository', async () => {
+  const result = await releaseCheck(releaseWorld({ builds: { [REPO]: { source_commit: sha(999), release_tag: 'v1.2.3' } } }));
+  assert.equal(result.errors.length, 1);
+  assert.match(result.errors[0], new RegExp(`^Living-Proof-Labs/${REPO}: the live manual was built from 03e7ffffffff, but the latest release v1.2.3 is `));
+});
+
+test('a manual that states an older version fails even at the release commit', async () => {
+  const world = releaseWorld();
+  const build = { source_commit: world.commits.get(REPO), release_tag: 'v1.2.2' };
+  const result = await releaseCheck(releaseWorld({ builds: { [REPO]: build } }));
+  assert.match(result.errors.join('\n'), /release_tag is v1\.2\.2, not the latest release v1\.2\.3/);
+});
+
+test('a development version string is not the release', async () => {
+  const world = releaseWorld();
+  const build = { source_commit: world.commits.get(REPO), package_version: '1.2.3.dev2' };
+  const result = await releaseCheck(releaseWorld({ builds: { [REPO]: build } }));
+  assert.match(result.errors.join('\n'), /package_version is 1\.2\.3\.dev2, not the latest release v1\.2\.3/);
+});
+
+test('a manual with no build.json, bad JSON, no commit or no version is an error, not a pass', async () => {
+  const world = releaseWorld();
+  const commit = world.commits.get(REPO);
+  const cases = [
+    [404, /build\.json returned HTTP 404, so the live version cannot be read/],
+    ['<!doctype html>', /is not readable JSON/],
+    [{ release_tag: 'v1.2.3' }, /names no commit/],
+    [{ source_commit: 'abc123', release_tag: 'v1.2.3' }, /names no commit/],
+    [{ source_commit: commit }, /states no version/],
+  ];
+  for (const [build, message] of cases) {
+    const result = await releaseCheck(releaseWorld({ builds: { [REPO]: build } }));
+    assert.equal(result.errors.length, 1, JSON.stringify(build));
+    assert.match(result.errors[0], message);
+    assert.ok(result.errors[0].startsWith(`Living-Proof-Labs/${REPO}: `));
+  }
+});
+
+test('the commit and version keys of each generator are understood', async () => {
+  const world = releaseWorld();
+  const shapes = [
+    (commit) => ({ commit, version: 'v1.2.3' }),
+    (commit) => ({ revision: commit, version: '1.2.3' }),
+    (commit) => ({ source_commit: commit, release: { tag: 'v1.2.3' } }),
+    (commit) => ({ source_commit: commit, manual_version: '1.2.3' }),
+    (commit) => ({ source_commit: commit, release_version: '1.2.3', version: 'unrelated' }),
+  ];
+  for (const shape of shapes) {
+    const result = await releaseCheck(releaseWorld({ builds: { [REPO]: shape(world.commits.get(REPO)) } }));
+    assert.deepEqual(result.errors, [], JSON.stringify(shape(world.commits.get(REPO))));
+  }
+});
+
+test('a release published within the grace window is pending, not a failure', async () => {
+  const published = new Date(NOW - 29 * 60 * 1000).toISOString();
+  const builds = { [REPO]: { source_commit: sha(999), release_tag: 'v1.2.2' } };
+  const young = await releaseCheck(releaseWorld({ builds, releases: { [REPO]: { tag_name: 'v1.2.3', published_at: published } } }));
+  assert.deepEqual(young.errors, []);
+  assert.match(young.pending[0], new RegExp(`^Living-Proof-Labs/${REPO}: v1\\.2\\.3 was published less than 30 minutes ago`));
+  const aged = new Date(NOW - 31 * 60 * 1000).toISOString();
+  const late = await releaseCheck(releaseWorld({ builds, releases: { [REPO]: { tag_name: 'v1.2.3', published_at: aged } } }));
+  assert.equal(late.errors.length, 1);
+  assert.deepEqual(late.pending, []);
+});
+
+test('a repository with no latest release or an unreadable API answer is an error', async () => {
+  const result = await releaseCheck(releaseWorld({ releases: { [REPO]: 404 } }));
+  assert.deepEqual(result.errors, [`Living-Proof-Labs/${REPO}: latest release lookup returned HTTP 404`]);
+});
+
+test('the build.json read bypasses caches and one transient 5xx is retried', async () => {
+  const world = releaseWorld();
+  let first = true;
+  const fetchImpl = async (url, init) => {
+    if (url.includes(`/${REPO}/build.json`) && first) {
+      first = false;
+      return { ok: false, status: 503 };
+    }
+    return world.fetchImpl(url, init);
+  };
+  const result = await checkLiveReleases(ROOT, { fetchImpl, token: '', now: NOW });
+  assert.deepEqual(result.errors, []);
+  assert.ok(world.calls.some((url) => url.includes(`/${REPO}/build.json?live-check=${NOW}`)));
+});
+
+test('a manual that publishes provenance.json instead of build.json is read from it', async () => {
+  const world = releaseWorld();
+  const provenance = { [REPO]: { revision: world.commits.get(REPO), version: '1.2.3', channel: 'stable' } };
+  const ok = await releaseCheck(releaseWorld({ builds: { [REPO]: 404 }, provenance }));
+  assert.deepEqual(ok.errors, []);
+  const stale = { [REPO]: { revision: world.commits.get(REPO), version: '1.2.2' } };
+  const old = await releaseCheck(releaseWorld({ builds: { [REPO]: 404 }, provenance: stale }));
+  assert.match(old.errors.join('\n'), /provenance\.json version is 1\.2\.2, not the latest release v1\.2\.3/);
+  const none = await releaseCheck(releaseWorld({ builds: { [REPO]: 404 } }));
+  assert.deepEqual(none.errors, [`Living-Proof-Labs/${REPO}: https://docs.livingprooflabs.com/${REPO}/build.json returned HTTP 404, so the live version cannot be read`]);
+});
+
+test('a known gap is a note that links its issue, and every entry names a real issue', async () => {
+  for (const [repo, issue] of KNOWN_GAPS) {
+    assert.match(issue, new RegExp(`^https://github\\.com/Living-Proof-Labs/${repo}/issues/[0-9]+$`));
+    const result = await releaseCheck(releaseWorld({ builds: { [repo]: { source_commit: sha(999), package_version: '1.2.3.dev2' } } }));
+    assert.deepEqual(result.errors, [], repo);
+    assert.match(result.known[0], new RegExp(`^Living-Proof-Labs/${repo}: .*\\(known gap, tracked in ${issue}\\)$`));
+  }
+  assert.ok(KNOWN_GAPS.has('livingproof-evaluator-scenario'));
 });
