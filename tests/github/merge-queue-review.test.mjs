@@ -43,13 +43,19 @@ describe('Merge-queue review contracts', () => {
     assert.equal(inventory.repositories.length, 21);
     validatePolicy(policy);
     validateRequiredChecks(policy, inventory);
-    assert.deepEqual(Object.keys(policy.required_checks_by_repository), ['.github', 'livingproof-booster-t1', 'livingproof-unitree-g1', 'livingproof-unitree-go1', 'verification-reports-action']);
+    assert.deepEqual(Object.keys(policy.required_checks_by_repository), ['.github', 'livingproof-booster-t1', 'livingproof-sim-gazebo', 'livingproof-unitree-g1', 'livingproof-unitree-go1', 'verification-reports-action']);
     assert.deepEqual(Object.keys(policy.merge_queue_by_repository), inventory.repositories);
     assert.equal(policy.required_checks_by_repository['.github'].strict_required_status_checks_policy, false);
     assert.deepEqual(
       policy.required_checks_by_repository['.github'].required_status_checks,
       [{ context: 'Repository verification gate', integration_id: 15368 }],
     );
+    assert.deepEqual(
+      policy.required_checks_by_repository['livingproof-sim-gazebo'].required_status_checks,
+      [{ context: 'Gazebo verification gate', integration_id: 15368 }],
+    );
+    assert.equal(policy.required_checks_by_repository['livingproof-sim-gazebo'].strict_required_status_checks_policy, false);
+    assert.equal(policy.required_checks_by_repository['livingproof-sim-gazebo'].do_not_enforce_on_create, false);
     const queue = policy.merge_queue_by_repository['.github'];
     assert.equal(queue.merge_method, 'MERGE');
     assert.equal(queue.grouping_strategy, 'ALLGREEN');
@@ -66,6 +72,47 @@ describe('Merge-queue review contracts', () => {
         assert.deepEqual(types, [...policy.main_ruleset.rules.map(rule => rule.type), 'merge_queue']);
         assert.ok(types.includes('merge_queue'));
         assert.ok(!types.includes('required_status_checks'));
+      }
+    }
+  });
+
+  test('a merge-queue repository without required checks is recorded as pending a merge_group gate', () => {
+    // A required context that does not run on merge_group stalls the queue, so
+    // these repositories stay unenrolled until a completeness gate exists there.
+    const pendingGate = {
+      'capability-verifier': 'no merge_group trigger and no completeness gate',
+      'collaboration-guidelines': 'no merge_group trigger and no completeness gate',
+      'living-proof-labs.github.io': 'no merge_group trigger and no completeness gate',
+      'livingproof': 'no merge_group trigger and no completeness gate',
+      'livingproof-capability-report': 'no merge_group trigger and no completeness gate',
+      'livingproof-common': 'no merge_group trigger and no completeness gate',
+      'livingproof-evaluator': 'no merge_group trigger and no completeness gate',
+      'livingproof-evaluator-health': 'merge_group workflows exist, but no always-running completeness gate',
+      'livingproof-evaluator-run': 'no merge_group trigger and no completeness gate',
+      'livingproof-evaluator-scenario': 'no merge_group trigger and no completeness gate',
+      'livingproof-health': 'no merge_group trigger and no completeness gate',
+      'livingproof-sim-mujoco': 'no merge_group trigger and no completeness gate',
+      'livingproof-worlds': 'no merge_group trigger and no completeness gate',
+      'robot-capability-specs': 'no merge_group trigger and no completeness gate',
+      'website': 'no merge_group trigger and no completeness gate',
+    };
+    const queued = Object.keys(policy.merge_queue_by_repository);
+    const enrolled = Object.keys(policy.required_checks_by_repository);
+    const pending = Object.keys(pendingGate);
+    assert.deepEqual([...enrolled, ...pending].sort(), [...queued].sort());
+    for (const name of queued) {
+      const hasChecks = Object.hasOwn(policy.required_checks_by_repository, name);
+      const isPending = Object.hasOwn(pendingGate, name);
+      assert.equal(hasChecks, !isPending, `${name} must have required checks or a recorded merge_group-gate gap, not both or neither`);
+      if (hasChecks) {
+        const parameters = policy.required_checks_by_repository[name];
+        assert.equal(parameters.strict_required_status_checks_policy, false);
+        assert.equal(parameters.do_not_enforce_on_create, false);
+        assert.ok(parameters.required_status_checks.length);
+        assert.ok(parameters.required_status_checks.every(check => check.integration_id === 15368));
+      } else {
+        assert.equal(typeof pendingGate[name], 'string');
+        assert.ok(pendingGate[name].trim());
       }
     }
   });

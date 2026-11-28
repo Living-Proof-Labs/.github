@@ -75,6 +75,13 @@
       "strict_required_status_checks_policy": false,
       "do_not_enforce_on_create": false
     },
+    "livingproof-sim-gazebo": {
+      "required_status_checks": [
+        { "context": "Gazebo verification gate", "integration_id": 15368 }
+      ],
+      "strict_required_status_checks_policy": false,
+      "do_not_enforce_on_create": false
+    },
     "livingproof-unitree-g1": {
       "required_status_checks": [
         { "context": "Robot verification gate", "integration_id": 15368 }

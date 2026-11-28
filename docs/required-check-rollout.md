@@ -3,6 +3,22 @@
 `livingproof-verification` was archived on 2026-11-24. The references below are
 historical.
 
+## Required-check enrollment — 29 November 2026
+
+A fresh main-branch workflow scan of every canonical repository found a
+`merge_group` completeness gate only where policy already required one, plus
+`livingproof-sim-gazebo`'s `Gazebo verification gate` in `verify.yml` (always
+runs; producer App `15368`). Policy now enrolls that gate with
+`strict_required_status_checks_policy` false. Do not require
+`post-release-check` on `livingproof-capability-report`; that job runs only on
+main pushes.
+
+The other merge-queue repositories stay unenrolled until a completeness gate
+runs on `merge_group`. Requiring a missing context would stall the queue.
+`livingproof-evaluator-health` already has `merge_group` on `verify.yml` and
+`docs.yml`, but no always-running completeness gate. Every other remaining
+repository still lacks `merge_group` on its principal verification workflow.
+
 Delivery verified: 2026-11-16 UTC. Historical workflow scan: earlier that day. Owner: Keel. Tracking: [issue 98](https://github.com/Living-Proof-Labs/.github/issues/98).
 
 This ledger records readiness, not executable enrollment policy or apply authority.
