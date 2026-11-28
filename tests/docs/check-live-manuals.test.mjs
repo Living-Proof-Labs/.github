@@ -146,3 +146,68 @@ test('a GitHub API 5xx for a listed repository is retried once', async () => {
   assert.deepEqual(result.errors, []);
   assert.equal(hits, 2);
 });
+
+const API = 'https://api.github.com/repos/Living-Proof-Labs/verification-reports-action';
+
+function apiCounting(statusFor) {
+  const calls = new Map();
+  const fetchImpl = async (url) => {
+    const n = (calls.get(url) || 0) + 1;
+    calls.set(url, n);
+    if (url.endsWith('/repos/Living-Proof-Labs/verification-reports-action')) {
+      const status = statusFor(n);
+      if (status === 'throw') throw new Error('socket hang up');
+      if (status === 200) return { ok: true, status: 200, json: async () => ({ archived: false }) };
+      return { ok: false, status };
+    }
+    if (url.includes('/repos/')) return { ok: true, status: 200, json: async () => ({ archived: false }) };
+    return { ok: true, status: 200 };
+  };
+  return { fetchImpl, calls };
+}
+
+test('a 4xx on a manual URL or the GitHub API is not retried', async () => {
+  for (const status of [400, 403, 429]) {
+    const { fetchImpl, calls } = counting((url) => (url === MANUAL ? status : 200));
+    const result = await checkLiveManuals(ROOT, { fetchImpl, token: '' });
+    assert.deepEqual(result.errors, [`${MANUAL}: HTTP ${status}`], `manual ${status}`);
+    assert.equal(calls.get(MANUAL), 1, `manual ${status}`);
+  }
+  for (const status of [401, 403, 404]) {
+    const { fetchImpl, calls } = apiCounting(() => status);
+    const result = await checkLiveManuals(ROOT, { fetchImpl, token: '' });
+    assert.deepEqual(
+      result.errors,
+      [`Living-Proof-Labs/verification-reports-action: GitHub API returned HTTP ${status}`],
+      `api ${status}`,
+    );
+    assert.equal(calls.get(API), 1, `api ${status}`);
+  }
+});
+
+test('a GitHub API network failure is retried once', async () => {
+  const { fetchImpl, calls } = apiCounting((n) => (n === 1 ? 'throw' : 200));
+  const result = await checkLiveManuals(ROOT, { fetchImpl, token: '' });
+  assert.deepEqual(result.errors, []);
+  assert.equal(calls.get(API), 2);
+});
+
+test('a persistent 5xx or network failure on the GitHub API is reported', async () => {
+  for (const first of [502, 'throw']) {
+    const { fetchImpl, calls } = apiCounting(() => first);
+    const result = await checkLiveManuals(ROOT, { fetchImpl, token: '' });
+    const expected =
+      first === 'throw'
+        ? 'Living-Proof-Labs/verification-reports-action: GitHub API check failed (socket hang up)'
+        : 'Living-Proof-Labs/verification-reports-action: GitHub API returned HTTP 502';
+    assert.deepEqual(result.errors, [expected], String(first));
+    assert.equal(calls.get(API), 2, String(first));
+  }
+});
+
+test('a persistent network failure on a manual URL is reported', async () => {
+  const { fetchImpl, calls } = counting((url) => (url === MANUAL ? 'throw' : 200));
+  const result = await checkLiveManuals(ROOT, { fetchImpl, token: '' });
+  assert.deepEqual(result.errors, [`${MANUAL}: request failed (socket hang up)`]);
+  assert.equal(calls.get(MANUAL), 2);
+});
