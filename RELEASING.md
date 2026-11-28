@@ -118,3 +118,45 @@ describes:
   this repository's release does not publish the site or change that exception.
 
 Until that publisher change merges, its bare commit pin remains valid.
+
+## Checking a release after it publishes
+
+Every repository that releases checks its own release from the outside once the
+release and deploy jobs finish, instead of leaving that to a hand check. The
+shared action `actions/post-release-check` runs `tools/release/post-release-check.mjs`
+and needs only `contents: read` and no new secret. A repository calls it by a
+released tag of this repository, after its release and deploy jobs:
+
+```yaml
+post-release-check:
+  needs: [release, deploy]
+  if: ${{ !cancelled() && github.event_name == 'push' && needs.release.outputs.published == 'true' }}
+  permissions:
+    contents: read
+  runs-on: ubuntu-24.04
+  steps:
+    - run: test "${{ needs.deploy.result }}" = success
+    - uses: Living-Proof-Labs/.github/actions/post-release-check@v1.5.10
+      with:
+        version: ${{ needs.release.outputs.version }}
+        commit: ${{ needs.release.outputs.commit }}
+        assets: 'true'
+        manual-url: https://docs.livingprooflabs.com/example/
+        expect: |
+          commit={commit}
+          release_tag={tag}
+```
+
+- `release` mode checks that the tag resolves to the released commit, that the
+  release is published, stable and the repository's Latest, and that the version
+  is the semantic-release bump of the commits since the previous tag. With
+  `assets` it downloads the release and verifies every line of every `SHA256SUMS`
+  file, that every other asset is covered by one, and GitHub's own digests.
+- `manual-url` and `expect` poll the live `build.json` until every `field=value`
+  matches (fields may be dotted paths; `{version}`, `{tag}` and `{commit}` are
+  filled in). A miss fails the job unless main has moved on, because the deploy
+  skips a superseded revision.
+- `live` mode checks only the live site, for a site that has no release of its own.
+
+A skipped or failed deploy fails the job loudly, so a green run means the
+published release and the live manual are the ones this commit produced.

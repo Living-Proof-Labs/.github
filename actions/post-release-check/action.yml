@@ -1,0 +1,100 @@
+# SPDX-License-Identifier: Apache-2.0
+name: Post-release check
+description: >-
+  Check a published release, or a deployed site, from the outside after the release run:
+  the tag at the released commit, a published stable Latest release, the semantic-release
+  version bump, checksums against the downloaded assets, and the live build.json. Use after
+  the release and deploy jobs; the caller needs contents read only and no new secret.
+inputs:
+  mode:
+    description: release checks a published release and its optional live site; live checks only the live site.
+    default: release
+  repository:
+    description: owner/name of the repository whose release or site is checked.
+    default: ${{ github.repository }}
+  version:
+    description: Released version without the leading v. Required for release.
+    default: ''
+  commit:
+    description: Full commit SHA the release or deploy was built from.
+    required: true
+  assets:
+    description: Set to 'true' to download the release assets and verify them against their SHA256SUMS files.
+    default: 'false'
+  manual-url:
+    description: Live site base URL whose build.json is polled. Empty skips the live check.
+    default: ''
+  expect:
+    description: >-
+      Lines of field=value that build.json must have. A field may be a dotted path.
+      The placeholders {version}, {tag} and {commit} are filled in.
+    default: ''
+  version-field:
+    description: build.json field with the version. A later version already live counts as a pass.
+    default: ''
+  page-contains:
+    description: Text the live page must show. The placeholders {version}, {tag} and {commit} are filled in.
+    default: ''
+  attempts:
+    description: Live site attempts before the check fails.
+    default: '10'
+  delay:
+    description: Seconds between live site attempts.
+    default: '30'
+  checkout:
+    description: Set to 'false' when the caller already checked out the full history at the commit.
+    default: 'true'
+  token:
+    description: Token for GitHub reads. The default job token needs contents read only.
+    default: ${{ github.token }}
+runs:
+  using: composite
+  steps:
+    - if: ${{ inputs.checkout == 'true' }}
+      uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      with:
+        repository: ${{ inputs.repository }}
+        ref: ${{ inputs.commit }}
+        fetch-depth: 0
+        persist-credentials: false
+    - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+      with:
+        node-version: '24.22.3'
+    - name: Download the published release assets
+      if: ${{ inputs.mode == 'release' && inputs.assets == 'true' }}
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        REPOSITORY: ${{ inputs.repository }}
+        VERSION: ${{ inputs.version }}
+      run: |
+        set -euo pipefail
+        gh release download "v$VERSION" --repo "$REPOSITORY" --dir "$RUNNER_TEMP/release-assets"
+    - name: Check the release and the live site
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        MODE: ${{ inputs.mode }}
+        REPOSITORY: ${{ inputs.repository }}
+        VERSION: ${{ inputs.version }}
+        COMMIT: ${{ inputs.commit }}
+        ASSETS: ${{ inputs.assets }}
+        MANUAL_URL: ${{ inputs.manual-url }}
+        EXPECT: ${{ inputs.expect }}
+        VERSION_FIELD: ${{ inputs.version-field }}
+        PAGE_CONTAINS: ${{ inputs.page-contains }}
+        ATTEMPTS: ${{ inputs.attempts }}
+        DELAY: ${{ inputs.delay }}
+        ACTION_PATH: ${{ github.action_path }}
+      run: |
+        set -euo pipefail
+        args=("$MODE" --repository "$REPOSITORY" --commit "$COMMIT" --attempts "$ATTEMPTS" --delay "$DELAY")
+        if [ "$MODE" = release ]; then args+=(--version "$VERSION" --git-dir "$PWD"); fi
+        if [ "$ASSETS" = true ]; then args+=(--assets "$RUNNER_TEMP/release-assets"); fi
+        if [ -n "$MANUAL_URL" ]; then args+=(--manual-url "$MANUAL_URL"); fi
+        if [ -n "$VERSION_FIELD" ]; then args+=(--version-field "$VERSION_FIELD"); fi
+        if [ -n "$PAGE_CONTAINS" ]; then args+=(--page-contains "$PAGE_CONTAINS"); fi
+        while IFS= read -r line; do
+          if [ -n "$line" ]; then args+=(--expect "$line"); fi
+        done <<< "$EXPECT"
+        node "$ACTION_PATH/../../tools/release/post-release-check.mjs" "${args[@]}"
