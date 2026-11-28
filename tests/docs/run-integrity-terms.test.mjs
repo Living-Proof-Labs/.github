@@ -60,3 +60,10 @@ test('the glossary defines every term the panel shows', () => {
 test('a Run Integrity failure is about the test system, not the robot', () => {
   assert.match(section(), /about the test system, not the robot/);
 });
+
+test('the section quotes the panel verdicts and says a failure is inconclusive', () => {
+  const text = section();
+  assert.match(text, /This run can be trusted\./);
+  assert.match(text, /This run can't be trusted\./);
+  assert.match(text, /Treat that run as inconclusive/);
+});
