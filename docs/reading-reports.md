@@ -43,6 +43,59 @@ The verifier stores the assessments and policy decisions. The reporter renders
 them; reopening a report does not rerun the robot or regrade its evidence.
 A green continuous-integration workflow can successfully publish a robot FAIL.
 
+### Run Integrity checks and terms
+
+Run Integrity asks one question: can this run be trusted as a test? Its panel
+answers "This run can be trusted." or "This run can't be trusted." first, then
+lists its checks. A Run Integrity failure is about the test system, not the
+robot. Treat that run as inconclusive: it says nothing either way about the
+robot's capability.
+
+The five checks:
+
+- **Every trial has its data**: each planned trial left an observation file
+  and a recording, none of them missing, cut short or empty.
+- **Set-up matches the verification lock**: the runner, world, configuration,
+  specs and verifier the run recorded are the ones the lock names.
+- **Plan, trials and lock agree on the trial count**: the plan, the trials that
+  actually ran and the lock all say the same number of trials, numbered 1 to N
+  with none missing or repeated.
+- **Trials ended for allowed reasons**: every trial that ended on its own
+  recorded a stop reason, and the plan allows that reason.
+- **Recordings are complete and usable**: each recording opens, has every
+  required channel, keeps its timestamps in order, has no gap longer than the
+  limit, and matches `media.json`.
+
+**Not checked** means the run did not record something, so there was nothing to
+compare. For example, a run that did not record which verifier it used cannot
+be compared with the lock on that point. A not-checked item is not a pass and
+not a fail; it is a gap in what this run can show.
+
+**Settings used** lists the limits a check applied, such as the allowed stop
+reasons, the channels every recording needs and the longest allowed gap.
+**Default** next to a setting means the plan set none, so the check used the
+standard setting.
+
+Terms in the panel:
+
+- **Verification lock**: the file that fixes which runner, world, configuration,
+  specs and verifier a run is meant to use. It is the reference the set-up is
+  compared with.
+- **Observation file**: what one trial recorded about how it went, such as how
+  long it ran and why it stopped.
+- **MCAP recording**: a trial's data log, stored as a `.mcap` file. You can open
+  it to replay what the robot and the simulator did.
+- **`media.json`**: the run's list of the recordings it made, with each file's
+  size and checksum, so a recording can be matched to the run.
+- **Stop reason**: why a trial ended, for example the scenario's time limit or
+  the mission being done. `simulation-broken` means the simulator itself
+  failed, so that trial cannot be trusted; it is never allowed, whatever the
+  plan lists.
+- **Channel**: one stream of data in a recording. Unless the plan names others,
+  every recording needs `/base_pose` and `/joint_states`, with messages in each.
+- **Gap**: time with no new data on a channel. A gap longer than the limit means
+  data was lost, so the recording cannot fully show what happened.
+
 ## 3. Read the trial plan before the percentage
 
 Look for the number of trials, how many passed and how many the plan required.
