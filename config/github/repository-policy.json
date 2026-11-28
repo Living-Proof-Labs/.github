@@ -68,6 +68,34 @@
       "strict_required_status_checks_policy": false,
       "do_not_enforce_on_create": false
     },
+    "capability-verifier": {
+      "required_status_checks": [
+        { "context": "Repository verification gate", "integration_id": 15368 }
+      ],
+      "strict_required_status_checks_policy": false,
+      "do_not_enforce_on_create": false
+    },
+    "collaboration-guidelines": {
+      "required_status_checks": [
+        { "context": "Repository verification gate", "integration_id": 15368 }
+      ],
+      "strict_required_status_checks_policy": false,
+      "do_not_enforce_on_create": false
+    },
+    "living-proof-labs.github.io": {
+      "required_status_checks": [
+        { "context": "Repository verification gate", "integration_id": 15368 }
+      ],
+      "strict_required_status_checks_policy": false,
+      "do_not_enforce_on_create": false
+    },
+    "livingproof": {
+      "required_status_checks": [
+        { "context": "Repository verification gate", "integration_id": 15368 }
+      ],
+      "strict_required_status_checks_policy": false,
+      "do_not_enforce_on_create": false
+    },
     "livingproof-booster-t1": {
       "required_status_checks": [
         { "context": "Robot verification gate", "integration_id": 15368 }
@@ -75,9 +103,51 @@
       "strict_required_status_checks_policy": false,
       "do_not_enforce_on_create": false
     },
+    "livingproof-capability-report": {
+      "required_status_checks": [
+        { "context": "Repository verification gate", "integration_id": 15368 }
+      ],
+      "strict_required_status_checks_policy": false,
+      "do_not_enforce_on_create": false
+    },
+    "livingproof-common": {
+      "required_status_checks": [
+        { "context": "Repository verification gate", "integration_id": 15368 }
+      ],
+      "strict_required_status_checks_policy": false,
+      "do_not_enforce_on_create": false
+    },
+    "livingproof-evaluator": {
+      "required_status_checks": [
+        { "context": "Repository verification gate", "integration_id": 15368 }
+      ],
+      "strict_required_status_checks_policy": false,
+      "do_not_enforce_on_create": false
+    },
+    "livingproof-evaluator-run": {
+      "required_status_checks": [
+        { "context": "Repository verification gate", "integration_id": 15368 }
+      ],
+      "strict_required_status_checks_policy": false,
+      "do_not_enforce_on_create": false
+    },
+    "livingproof-evaluator-scenario": {
+      "required_status_checks": [
+        { "context": "Repository verification gate", "integration_id": 15368 }
+      ],
+      "strict_required_status_checks_policy": false,
+      "do_not_enforce_on_create": false
+    },
     "livingproof-sim-gazebo": {
       "required_status_checks": [
         { "context": "Gazebo verification gate", "integration_id": 15368 }
+      ],
+      "strict_required_status_checks_policy": false,
+      "do_not_enforce_on_create": false
+    },
+    "livingproof-sim-mujoco": {
+      "required_status_checks": [
+        { "context": "Repository verification gate", "integration_id": 15368 }
       ],
       "strict_required_status_checks_policy": false,
       "do_not_enforce_on_create": false
@@ -96,7 +166,28 @@
       "strict_required_status_checks_policy": false,
       "do_not_enforce_on_create": false
     },
+    "livingproof-worlds": {
+      "required_status_checks": [
+        { "context": "Repository verification gate", "integration_id": 15368 }
+      ],
+      "strict_required_status_checks_policy": false,
+      "do_not_enforce_on_create": false
+    },
+    "robot-capability-specs": {
+      "required_status_checks": [
+        { "context": "Repository verification gate", "integration_id": 15368 }
+      ],
+      "strict_required_status_checks_policy": false,
+      "do_not_enforce_on_create": false
+    },
     "verification-reports-action": {
+      "required_status_checks": [
+        { "context": "Repository verification gate", "integration_id": 15368 }
+      ],
+      "strict_required_status_checks_policy": false,
+      "do_not_enforce_on_create": false
+    },
+    "website": {
       "required_status_checks": [
         { "context": "Repository verification gate", "integration_id": 15368 }
       ],

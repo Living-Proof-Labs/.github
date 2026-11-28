@@ -6,8 +6,9 @@ historical.
 Addendum, 29 November 2026: `livingproof-sim-gazebo` now has `Gazebo verification
 gate` on `merge_group` and is enrolled in `repository-policy.json`. The 19
 November table still describes the earlier audit; it is not a claim about the
-current Gazebo workflow. Remaining merge-queue repositories are still blocked on
-a `merge_group` completeness gate, as recorded in
+current Gazebo workflow. Thirteen further repositories were enrolled later that
+day after adding a `merge_group` completeness gate; only `livingproof-health` and
+`livingproof-evaluator-health`, left to Keel, remain blocked, as recorded in
 [the required-check ledger](../../docs/required-check-rollout.md).
 
 Initial source audit for [#140](https://github.com/Living-Proof-Labs/.github/issues/140)

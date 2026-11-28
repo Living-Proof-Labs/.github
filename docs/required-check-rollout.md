@@ -13,11 +13,22 @@ runs; producer App `15368`). Policy now enrolls that gate with
 `post-release-check` on `livingproof-capability-report`; that job runs only on
 main pushes.
 
-The other merge-queue repositories stay unenrolled until a completeness gate
-runs on `merge_group`. Requiring a missing context would stall the queue.
-`livingproof-evaluator-health` already has `merge_group` on `verify.yml` and
-`docs.yml`, but no always-running completeness gate. Every other remaining
-repository still lacks `merge_group` on its principal verification workflow.
+Later the same day, thirteen more repositories gained an always-running
+`Repository verification gate` on `merge_group` in their principal verification
+workflow, each through its own pull request, and were enrolled with
+`strict_required_status_checks_policy` false: `capability-verifier`,
+`collaboration-guidelines`, `living-proof-labs.github.io`, `livingproof`,
+`livingproof-capability-report`, `livingproof-common`, `livingproof-evaluator`,
+`livingproof-evaluator-run`, `livingproof-evaluator-scenario`,
+`livingproof-sim-mujoco`, `livingproof-worlds`, `robot-capability-specs` and `website`.
+The gate covers the principal workflow only; post-release and other secondary
+workflows stay informational. Where version and manual jobs cannot run on
+`merge_group`, the gate lists them as allowed skips for that event only; the
+pull-request run enforces them.
+
+`livingproof-health` and `livingproof-evaluator-health` are left to Keel (the
+Health area) and stay unenrolled until each has a completeness gate that runs
+on `merge_group`. Requiring a missing context would stall the queue.
 
 Delivery verified: 2026-11-16 UTC. Historical workflow scan: earlier that day. Owner: Keel. Tracking: [issue 98](https://github.com/Living-Proof-Labs/.github/issues/98).
 
