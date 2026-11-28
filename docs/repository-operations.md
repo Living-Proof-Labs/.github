@@ -188,10 +188,18 @@ workflow when a write is intended.
 ## Required checks: capability and staged adoption
 
 Queue enrollment and required-check enrollment are separate. The desired policy
-now selects `.github`'s `Repository verification gate` and the three robot
-repositories' `Robot verification gate`, each bound to GitHub Actions App `15368`.
-All canonical repositories remain enrolled in merge queues. Checks outside those
-four explicitly selected contracts remain informational; they are not silently
+requires a trusted completeness gate, bound to GitHub Actions App `15368`, on
+every merge-queue repository that already reports one on `merge_group`:
+
+- `.github` and `verification-reports-action`: `Repository verification gate`
+- `livingproof-booster-t1`, `livingproof-unitree-g1`, and `livingproof-unitree-go1`: `Robot verification gate`
+- `livingproof-sim-gazebo`: `Gazebo verification gate`
+
+All canonical repositories remain enrolled in merge queues. A required check is
+not added when the repository has no completeness gate, or when that gate does
+not run on `merge_group`; requiring such a context would stall the queue. Those
+remaining repositories need a workflow change before policy enrollment. Checks
+outside the enrolled contracts remain informational; they are not silently
 promoted into blocking requirements.
 
 The robot contract is a new stage under [issue 98](https://github.com/Living-Proof-Labs/.github/issues/98),
@@ -227,7 +235,9 @@ Adding a verification job requires extending the gate contract and its tests.
 The gate passed on PR #97 and on merged revision
 `49f76c37a3d53791741bcfd5d5ba19d8e4a3ea69`. Check run `132733447408`
 reported success from GitHub Actions App ID `15368`. The pilot contract below remains unchanged; the queue parameters are now repeated
-for every canonical inventory entry in the checked-in policy:
+for every canonical inventory entry in the checked-in policy. The full required-check
+map, including the robot, reports-action and Gazebo gates, lives in
+`config/github/repository-policy.json`.
 
 ```json
 "required_checks_by_repository": {

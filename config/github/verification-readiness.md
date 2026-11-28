@@ -3,6 +3,13 @@
 `livingproof-verification` was archived on 2026-11-24. The references below are
 historical.
 
+Addendum, 29 November 2026: `livingproof-sim-gazebo` now has `Gazebo verification
+gate` on `merge_group` and is enrolled in `repository-policy.json`. The 19
+November table still describes the earlier audit; it is not a claim about the
+current Gazebo workflow. Remaining merge-queue repositories are still blocked on
+a `merge_group` completeness gate, as recorded in
+[the required-check ledger](../../docs/required-check-rollout.md).
+
 Initial source audit for [#140](https://github.com/Living-Proof-Labs/.github/issues/140)
 and [#141](https://github.com/Living-Proof-Labs/.github/issues/141).
 The canonical inventory is `config/github/repositories.json`; this is a dated
