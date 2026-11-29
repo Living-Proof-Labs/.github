@@ -370,5 +370,12 @@ test('a known gap is a note that links its issue, and every entry names a real i
     assert.deepEqual(result.errors, [], repo);
     assert.match(result.known[0], new RegExp(`^Living-Proof-Labs/${repo}: .*\\(known gap, tracked in ${issue}\\)$`));
   }
-  assert.ok(KNOWN_GAPS.has('livingproof-evaluator-scenario'));
+});
+
+test('the scenario manual is no longer a known gap, so a version mismatch there fails', async () => {
+  const repo = 'livingproof-evaluator-scenario';
+  assert.ok(!KNOWN_GAPS.has(repo));
+  const result = await releaseCheck(releaseWorld({ builds: { [repo]: { source_commit: sha(999), package_version: '1.2.3.dev2' } } }));
+  assert.ok(result.errors.some((e) => e.startsWith(`Living-Proof-Labs/${repo}: `)), result.errors.join('\n'));
+  assert.deepEqual(result.known, []);
 });
