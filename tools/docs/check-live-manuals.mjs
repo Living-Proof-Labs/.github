@@ -89,8 +89,16 @@ export async function checkLiveManuals(root, options = {}) {
 
   for (const url of manualUrls) {
     try {
-      let response = await attempt(fetchImpl, url, { method: 'HEAD', headers: { 'User-Agent': USER_AGENT } });
-      if (response.status === 405) {
+      // HEAD is a cheap first try. Any HEAD failure (a 405, a 5xx such as
+      // github.com's HEAD-only 503, any other error status or a network error)
+      // falls back to GET, and only the GET result decides pass or fail.
+      let response = null;
+      try {
+        response = await fetchImpl(url, { method: 'HEAD', headers: { 'User-Agent': USER_AGENT } });
+      } catch {
+        response = null;
+      }
+      if (!response || response.status >= 400) {
         response = await attempt(fetchImpl, url, { method: 'GET', headers: { 'User-Agent': USER_AGENT } });
       }
       if (response.status >= 400) {
