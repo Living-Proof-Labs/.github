@@ -93,16 +93,19 @@ test('falls back to GET when HEAD returns 405', async () => {
 
 function counting(statusFor) {
   const calls = new Map();
+  const methods = new Map();
   const fetchImpl = async (url, init = {}) => {
     const repoMatch = url.match(/\/repos\/Living-Proof-Labs\/([^/]+)$/);
     const n = (calls.get(url) || 0) + 1;
     calls.set(url, n);
+    const method = init.method || 'GET';
+    methods.set(url, [...(methods.get(url) || []), method]);
     if (repoMatch) return { ok: true, status: 200, json: async () => ({ archived: false }) };
-    const status = statusFor(url, n);
+    const status = statusFor(url, n, method);
     if (status === 'throw') throw new Error('socket hang up');
     return { ok: status >= 200 && status < 400, status };
   };
-  return { fetchImpl, calls };
+  return { fetchImpl, calls, methods };
 }
 
 const MANUAL = 'https://docs.livingprooflabs.com/verification-reports-action/';
@@ -116,18 +119,33 @@ test('a transient 5xx or network failure on a manual URL is retried once', async
   }
 });
 
-test('a manual URL that fails twice is reported', async () => {
-  const { fetchImpl, calls } = counting((url) => (url === MANUAL ? 503 : 200));
+test('a manual URL whose HEAD fails and whose GET fails twice is reported', async () => {
+  const { fetchImpl, methods } = counting((url) => (url === MANUAL ? 503 : 200));
   const result = await checkLiveManuals(ROOT, { fetchImpl, token: '' });
   assert.deepEqual(result.errors, [`${MANUAL}: HTTP 503`]);
-  assert.equal(calls.get(MANUAL), 2);
+  assert.deepEqual(methods.get(MANUAL), ['HEAD', 'GET', 'GET']);
 });
 
-test('a 404 is a real answer and is not retried', async () => {
-  const { fetchImpl, calls } = counting((url) => (url === MANUAL ? 404 : 200));
+test('a 404 is a real answer: GET confirms it once and it is not retried', async () => {
+  const { fetchImpl, methods } = counting((url) => (url === MANUAL ? 404 : 200));
   const result = await checkLiveManuals(ROOT, { fetchImpl, token: '' });
   assert.deepEqual(result.errors, [`${MANUAL}: HTTP 404`]);
-  assert.equal(calls.get(MANUAL), 1);
+  assert.deepEqual(methods.get(MANUAL), ['HEAD', 'GET']);
+});
+
+test('any HEAD failure falls back to GET, and only the GET result decides', async () => {
+  for (const head of [503, 500, 404, 403, 'throw']) {
+    const { fetchImpl, methods } = counting((url, n, method) => (url === MANUAL && method === 'HEAD' ? head : 200));
+    const result = await checkLiveManuals(ROOT, { fetchImpl, token: '' });
+    assert.deepEqual(result.errors, [], `HEAD ${head}`);
+    assert.deepEqual(methods.get(MANUAL), ['HEAD', 'GET'], `HEAD ${head}`);
+  }
+});
+
+test('a HEAD 503 with a failing GET reports the GET status', async () => {
+  const { fetchImpl } = counting((url, n, method) => (url === MANUAL ? (method === 'HEAD' ? 503 : 404) : 200));
+  const result = await checkLiveManuals(ROOT, { fetchImpl, token: '' });
+  assert.deepEqual(result.errors, [`${MANUAL}: HTTP 404`]);
 });
 
 test('a GitHub API 5xx for a listed repository is retried once', async () => {
@@ -168,10 +186,10 @@ function apiCounting(statusFor) {
 
 test('a 4xx on a manual URL or the GitHub API is not retried', async () => {
   for (const status of [400, 403, 429]) {
-    const { fetchImpl, calls } = counting((url) => (url === MANUAL ? status : 200));
+    const { fetchImpl, methods } = counting((url) => (url === MANUAL ? status : 200));
     const result = await checkLiveManuals(ROOT, { fetchImpl, token: '' });
     assert.deepEqual(result.errors, [`${MANUAL}: HTTP ${status}`], `manual ${status}`);
-    assert.equal(calls.get(MANUAL), 1, `manual ${status}`);
+    assert.deepEqual(methods.get(MANUAL), ['HEAD', 'GET'], `manual ${status}`);
   }
   for (const status of [401, 403, 404]) {
     const { fetchImpl, calls } = apiCounting(() => status);
@@ -206,10 +224,10 @@ test('a persistent 5xx or network failure on the GitHub API is reported', async 
 });
 
 test('a persistent network failure on a manual URL is reported', async () => {
-  const { fetchImpl, calls } = counting((url) => (url === MANUAL ? 'throw' : 200));
+  const { fetchImpl, methods } = counting((url) => (url === MANUAL ? 'throw' : 200));
   const result = await checkLiveManuals(ROOT, { fetchImpl, token: '' });
   assert.deepEqual(result.errors, [`${MANUAL}: request failed (socket hang up)`]);
-  assert.equal(calls.get(MANUAL), 2);
+  assert.deepEqual(methods.get(MANUAL), ['HEAD', 'GET', 'GET']);
 });
 
 // Latest release currency: the live manual is the build of the latest release.
