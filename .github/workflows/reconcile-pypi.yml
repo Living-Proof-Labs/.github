@@ -1,12 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
 name: Reconcile declared PyPI environments
 on:
-  push:
-    branches: [main]
-    paths:
-      - config/github/repository-policy.json
-      - config/github/repositories.json
-      - config/github/pypi-activation.json
+  workflow_call:
+    outputs:
+      managed:
+        description: Whether this exact push has a PyPI reconciliation receipt.
+        value: ${{ jobs.relevant.outputs.run }}
   workflow_dispatch:
     inputs:
       apply:
@@ -24,7 +23,7 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       run: ${{ steps.change.outputs.run }}
-      repositories: ${{ steps.change.outputs.repositories }}
+      selection: ${{ steps.change.outputs.selection }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -48,6 +47,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: ${{ github.sha }}
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
@@ -69,7 +69,8 @@ jobs:
           if [ "$EVENT" = push ] || [ "$APPLY" = true ]; then mode=(--apply --reconcile-main); fi
           task github:settings:reconcile -- --pypi-only "${mode[@]}" --report-output artifacts/pypi.json --summary-output artifacts/pypi.md --junit artifacts/pypi.xml
         env:
-          PYPI_ACTIVATION_REPOSITORIES: ${{ needs.relevant.outputs.repositories }}
+          PYPI_RECONCILIATION_SELECTION: ${{ needs.relevant.outputs.selection }}
+          BEFORE_SHA: ${{ github.event.before }}
           EVENT: ${{ github.event_name }}
           APPLY: ${{ inputs.apply }}
           GH_TOKEN: ${{ steps.app-token.outputs.token }}

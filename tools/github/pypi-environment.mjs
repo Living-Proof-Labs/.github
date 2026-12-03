@@ -108,7 +108,7 @@ export async function pypiPlan(reader, inventory, name, repository) {
 function protectionState(s) {
   return { bypass: s?.can_admins_bypass, protections: s?.protections.filter(p => p.type !== 'branch_policy') };
 }
-export async function applyPypi(api, reader, inventory, name, expected, policy, repository, validatedPlan, readbacks = pypiReadbacks()) {
+export async function applyPypi(api, reader, inventory, name, expected, policy, repository, validatedPlan, readbacks = pypiReadbacks(), beforeWrite = async()=>{}) {
   validatePypi(policy, inventory);
   if (!managesPypi(policy, name)) throw new Error('Unenrolled pypi write refused.');
   const fresh = validatedPlan ?? await pypiPlan(reader, inventory, name, repository);
@@ -119,6 +119,7 @@ export async function applyPypi(api, reader, inventory, name, expected, policy, 
   let current = fresh.before;
   async function write(method, endpoint, body, verify) {
     const before = structuredClone(current);
+    await beforeWrite();
     const response = await api.write(method, endpoint, body); // exactly once
     let expected;
     if (method === 'PUT') {

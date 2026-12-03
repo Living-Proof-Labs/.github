@@ -283,7 +283,7 @@ describe('Ruleset create readback', () => {
 });
 
 describe('Complete verification gate', () => {
-  const evidence = event => Object.fromEntries(verificationJobs.map(job => [job, { result: (job === 'trusted-repository-settings' && (event === 'pull_request' || event === 'merge_group')) || (job === 'repository-settings' && event !== 'pull_request' && event !== 'merge_group') ? 'skipped' : 'success' }]));
+  const evidence = event => Object.fromEntries(verificationJobs.map(job => [job, { result: (job === 'pypi-reconcile' && event !== 'push') || (job === 'trusted-repository-settings' && (event === 'pull_request' || event === 'merge_group')) || (job === 'repository-settings' && event !== 'pull_request' && event !== 'merge_group') ? 'skipped' : 'success' }]));
   for (const event of ['pull_request', 'merge_group', 'push', 'schedule', 'workflow_dispatch']) {
     test(`${event}: only documented event-specific skips pass`, () => verifyResults(evidence(event), event));
     for (const result of ['failure', 'cancelled', 'skipped', 'neutral', undefined]) test(`${event}: ${result ?? 'missing'} applicable evidence fails`, () => {

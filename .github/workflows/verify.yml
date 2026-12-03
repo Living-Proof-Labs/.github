@@ -75,6 +75,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '24.22.3'
@@ -88,6 +92,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           REQUIRE_PYPI_PREVIEW: 'true'
+          PYPI_PREVIEW_BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
       - if: always()
         uses: dorny/test-reporter@dc3a92680fcc15842eef52e8c4606ea7ce6bd3f3 # v2.1.1
         with:
@@ -102,9 +107,15 @@ jobs:
           path: artifacts/repository-settings.xml
           retention-days: 14
           if-no-files-found: error
+  pypi-reconcile:
+    name: Reconcile exact reviewed PyPI scope
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/reconcile-pypi.yml
+    secrets: inherit
   trusted-repository-settings:
     name: Strict repository settings audit
-    if: github.event_name != 'pull_request' && github.event_name != 'merge_group' && github.ref == 'refs/heads/main'
+    needs: pypi-reconcile
+    if: always() && !cancelled() && github.event_name != 'pull_request' && github.event_name != 'merge_group' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     # This environment has no required reviewer. Its secrets are still limited
     # to trusted main/scheduled code; writes stay in repository-administration.
@@ -112,7 +123,8 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
-          ref: main
+          ref: ${{ github.sha }}
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
@@ -129,9 +141,22 @@ jobs:
           permission-administration: write
           permission-pages: read
       - run: task setup
+      - name: Require same-commit reconciliation outcome
+        run: |
+          if [ "$EVENT" = push ] && [ "$RESULT" != success ]; then exit 1; fi
+        env:
+          EVENT: ${{ github.event_name }}
+          RESULT: ${{ needs.pypi-reconcile.result }}
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        if: needs.pypi-reconcile.outputs.managed == 'true'
+        with:
+          name: pypi-reconciliation
+          path: artifacts/pypi-reconciliation
       - run: task github:settings:test
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          PYPI_RECEIPT: ${{ needs.pypi-reconcile.outputs.managed == 'true' && 'artifacts/pypi-reconciliation/pypi.json' || '' }}
+          BEFORE_SHA: ${{ github.event.before }}
       - if: always()
         uses: dorny/test-reporter@dc3a92680fcc15842eef52e8c4606ea7ce6bd3f3 # v2.1.1
         with:
@@ -215,7 +240,7 @@ jobs:
   verification-gate:
     name: Repository verification gate
     if: always()
-    needs: [verify, docs-preview, repository-settings, trusted-repository-settings, app-bootstrap-tests, settings-scenarios]
+    needs: [verify, docs-preview, repository-settings, trusted-repository-settings, app-bootstrap-tests, settings-scenarios, pypi-reconcile]
     runs-on: ubuntu-24.04
     permissions:
       contents: read

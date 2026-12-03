@@ -27,7 +27,7 @@ const release = jobBlock(verify, 'release');
 
 const expectedResult = (job, event) => {
   const prLike = event === 'pull_request' || event === 'merge_group';
-  return (job === 'trusted-repository-settings' && prLike) || (job === 'repository-settings' && !prLike) ? 'skipped' : 'success';
+  return (job === 'pypi-reconcile' && event !== 'push') || (job === 'trusted-repository-settings' && prLike) || (job === 'repository-settings' && !prLike) ? 'skipped' : 'success';
 };
 const needsFor = event => Object.fromEntries(verificationJobs.map(job => [job, { result: expectedResult(job, event) }]));
 // Run the real gate step the way the workflow does, with a scrubbed environment.

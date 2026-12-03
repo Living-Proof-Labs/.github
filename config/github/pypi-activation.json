@@ -1,12 +1,33 @@
 {
   "version": 1,
-  "operations": ["create-restrictive", "add-main-to-restrictive-empty"],
+  "operations": [
+    "create-restrictive",
+    "add-main-to-restrictive-empty"
+  ],
   "repositories": [
-    "livingproof-evaluator-health",
-    "livingproof-evaluator-run",
-    "livingproof-evaluator-scenario",
-    "livingproof-unitree-g1",
-    "livingproof-unitree-go1",
-    "robot-capability-specs"
+    {
+      "name": "livingproof-evaluator-health",
+      "id": 1470971898
+    },
+    {
+      "name": "livingproof-evaluator-run",
+      "id": 1455876308
+    },
+    {
+      "name": "livingproof-evaluator-scenario",
+      "id": 1453440585
+    },
+    {
+      "name": "livingproof-unitree-g1",
+      "id": 1441484729
+    },
+    {
+      "name": "livingproof-unitree-go1",
+      "id": 1441484761
+    },
+    {
+      "name": "robot-capability-specs",
+      "id": 1431596249
+    }
   ]
 }

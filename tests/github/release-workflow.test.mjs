@@ -48,7 +48,7 @@ const events = ['pull_request', 'merge_group', 'schedule', 'workflow_dispatch', 
 const refs = ['refs/heads/main', 'refs/heads/topic', 'refs/pull/1/merge', 'refs/heads/gh-readonly-queue/main/pr-1-abc'];
 const goodNeeds = event => Object.fromEntries(verificationJobs.map(job => {
   const prLike = event === 'pull_request' || event === 'merge_group';
-  const skipped = (job === 'trusted-repository-settings' && prLike) || (job === 'repository-settings' && !prLike);
+  const skipped = (job === 'pypi-reconcile' && event !== 'push') || (job === 'trusted-repository-settings' && prLike) || (job === 'repository-settings' && !prLike);
   return [job, { result: skipped ? 'skipped' : 'success' }];
 }));
 const gatePasses = (needs, event) => { try { verifyResults(needs, event); return true; } catch { return false; } };

@@ -85,7 +85,9 @@ It is dated evidence, not a current API measurement.
 
 ## Apply a reviewed change
 
-Open **Actions → Apply repository settings → Run workflow** on `main`.
+The following describes the legacy saved-plan repair workflow; normal PyPI
+reconciliation follows the protected-merge path in Python publication environments
+below. Open **Actions → Apply repository settings → Run workflow** on `main`.
 **Apply** defaults to false. **Scope** defaults to `pypi`, the bounded Python
 environment rollout described below; `all` explicitly selects the pre-existing
 full-inventory controller and requires separate authorization. There is no
@@ -382,11 +384,20 @@ not activate it. This rollout also adds a versioned
 `config/github/pypi-activation.json` marker for exactly Evaluator Health, Run,
 Scenario, Unitree G1, Unitree Go1 and Specs. Its addition activates this reviewed
 merge even though those six are already declared. It permits only restrictive
-creation or adding main to a restrictive empty environment; any drift in the
-other nine stops the whole activation before writes. The unchanged marker does
+creation or adding main to a restrictive empty environment. Marker entries bind
+exact repository names and numeric IDs; any same-name replacement stops the
+whole batch before writes. The other nine environments are outside this activation
+and are not rediscovered or claimed freshly verified. The unchanged marker does
 not retrigger later unrelated pushes, and no duplicate manual apply follows it.
 The reconciliation does not wait for the strict live-settings audit, which would
 otherwise fail on the very missing environments being reconciled.
+
+Verify calls the scoped reusable workflow on main pushes; the selector returns an
+explicit activation, policy-diff or none decision from exact Git objects before
+any App token is obtained. The controller independently rebinds that decision to
+the committed marker and event. Missing/empty selection and arbitrary subsets
+cannot become all-enrolled scope. Manual repair has its own validated event and
+source identity.
 
 The serialized job uses exact protected main source and one
 bounded live plan; it requires no second preview receipt. An old queued run stops
@@ -463,12 +474,14 @@ explicit subset in a reviewed policy change when product packaging changes.
 ### Public read budgets and protected reconciliation
 
 Each main reconciliation verifies its workflow identity, exact revision, main
-protection and current main SHA before discovery and again before mutations.
-Repository identity reads use the existing App. The two protected-main branch
+protection and current main SHA before discovery, before the batch, and before
+every actual mutation, including one following a stabilization wait.
+Repository identity reads use the existing App. Protected-main branch
 reads use the workflow token with its existing contents-read permission, not a
 new Settings App grant. That separate client is read-only. Environment reads remain public;
 no Actions-read grant or credential workaround is added. The job first reserves
-34 public calls for a bounded discovery of 15 packages. After that one discovery,
+two calls per scoped package plus four reserve calls for bounded discovery
+(16 for the six-entry activation, 34 for an explicit all-enrolled repair). After that one discovery,
 it checks the remaining budget for exactly the needed changed-entry readbacks
 plus four extra GETs shared by all stabilization attempts. Additional list pages
 consume quota; insufficient remaining budget stops before any mutation.
@@ -478,19 +491,30 @@ entries receive complete targeted environment and typed branch-list readbacks
 after each actual PUT or POST. Those verified observations become the final
 per-repository receipt; no mandatory second all-15 discovery follows. Each receipt
 is point-in-time evidence, not an assertion against subsequent outside changes.
-Full read-only audit remains available independently and is not suppressed.
+On the exact managed push, the ordinary strict job waits for this same-workflow
+reconciliation and downloads its exact-commit receipt. It validates source,
+selection, repository IDs and complete successful entries, then performs all
+non-PyPI audits without another public PyPI scan. The six verified entries are
+reported as matches; the nine outside activation are explicit skipped cases,
+not newly passing claims. A missing, failed or mismatched receipt fails closed.
+The release gate requires both reconciliation and the remaining strict audit.
+Unrelated pushes, schedules and manual audits retain the independent full PyPI
+drift audit. No gate waits on a prior strict audit that the missing six would fail.
 
-For 15 packages with single-page discovery:
+With single-page discovery:
 
 | Initial state | Public discovery | Changed-entry reads | Extra GET reserve | Actual public GETs including two rate checks | Writes |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| 7 correct, 8 absent | 22 | 32 | 4 | 56 | 16 |
-| 9 correct, 6 absent | 24 | 24 | 4 | 50 | 12 |
+| Six-only activation, all absent | 6 | 24 | 4 | 32 | 12 |
+| 7 correct, 8 absent (all-enrolled repair) | 22 | 32 | 4 | 56 | 16 |
+| 9 correct, 6 absent (all-enrolled repair) | 24 | 24 | 4 | 50 | 12 |
 | 15 correct | 30 | 0 | 4 | 32 | 0 |
 
 The four-call reserve is not spent unless needed; seven/eight plus all four
 rechecks uses 60 calls including rate checks. Authenticated metadata additionally
-uses 15 repository reads and two protected-main reads. Prior PR or unrelated
+uses one repository identity read per scoped package, two initial protected-main
+reads, and one protected-main read before each actual mutation. The six-absent
+activation therefore uses 6 metadata reads and 14 protected-main reads. Prior PR or unrelated
 traffic can consume the same public quota: no runner/IP reset is assumed. Missing
 budget, malformed/partial state and any unexpected grant or protection stop safely.
 
