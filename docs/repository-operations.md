@@ -452,8 +452,7 @@ Preview, apply and readback are separate protected jobs. Each checks the anonymo
 GitHub core rate budget using `/rate_limit` before proceeding. A new runner is
 never assumed to have a fresh quota. Insufficient or unavailable budget stops the
 phase before writes and reports the reset time; wait for that reset and rerun the
-failed protected phase with the same reviewed source. No token, grant, retry loop,
-or IP rotation is added. A changed saved plan requires a new preview.
+failed protected phase with the same reviewed source. No token, grant, write retry, or IP rotation is added. A changed saved plan requires a new preview.
 
 Authenticated repository metadata already read by the controller supplies the
 public/active/main identity check. Environment discovery is fully paginated (bounded to ten pages); each present
@@ -461,13 +460,29 @@ policy is read once per phase. Extra discovery pages consume the available budge
 a second pre-write budget check refuses the entire batch if that leaves too few
 reads for mutations and their readbacks. A no-op is not rechecked in apply. For a changed environment,
 the complete batch snapshot and approved digest guard the first write, and each
-immediate two-request readback guards the next mutation for that environment.
+immediate targeted environment GET and branch-policy GET guard the next mutation
+for that environment. Post-write checks do not rediscover the full environment
+list, whose cached result may lag the write. The successful write response binds
+the expected environment or branch-policy identity; it is not a substitute for
+GET verification. Preview and final readback retain full environment discovery.
+
+A mismatched readback is rechecked only if the entire pre-write state persists.
+After creation, a targeted 404 may represent the already-proven absent state;
+preview still requires complete environment discovery to establish absence.
+Unexpected grants, changed protections, other read errors and malformed state stop
+immediately. Two extra snapshots at most are shared across the entire apply,
+using the four-request reserve below, with bounded one/two-second delays per
+write. Exhaustion stops safely; writes are never retried. Diagnostics record
+before, expected and each observed state, both on successful convergence and in
+the failure message. A later independent audit cannot turn an exhausted apply
+into success. More propagation delay than this bound requires a fresh reviewed
+plan, not a larger unbudgeted retry loop.
 The batch comparison is not an atomic snapshot: the no-concurrent-admin condition
 still applies during collection and application.
 
 The observed seven-existing/eight-missing layout costs 22 public reads in preview,
 54 in apply (including all mutation readbacks), and 30 in independent final
-readback. Gates reserve four more requests: preview/readback require 34 available,
+readback. Gates reserve four more requests for the shared GET rechecks: preview/readback require 34 available,
 and this apply requires 58. Fifteen already-correct environments need 30 per phase
 and no writes. These numbers do not imply a combined 106-read workflow fits one
 60-request hourly window. A shared exhausted quota deliberately blocks the next

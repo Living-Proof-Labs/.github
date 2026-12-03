@@ -26,7 +26,8 @@ function fixture(env = null, branches = []) {
   if (method==='PUT') {
    f.env ??= {id:1,name:'pypi',protection_rules:[],can_admins_bypass:true};
    f.env.deployment_branch_policy=clone(body.deployment_branch_policy);
-  } else if (method==='POST') f.branches.push({id:100,...body});
+   return clone(f.env);
+  } else if (method==='POST') { const branch={id:100,...body};f.branches.push(branch);return clone(branch); }
   else if (method==='DELETE') f.branches=f.branches.filter(b=>b.id!==Number(p.split('/').pop()));
   else throw Error('unexpected write');
  }};
@@ -94,7 +95,7 @@ test('oversized and duplicate policy pages fail closed',async()=>{
 });
 test('changed protections during write fail readback before main is added',async()=>{
  const f=fixture(env,[]);const write=f.api.write;
- f.api.write=async(...args)=>{await write(...args);f.env.protection_rules=[];};
+ f.api.write=async(...args)=>{const result=await write(...args);f.env.protection_rules=[];return result;};
  await assert.rejects(f.apply(await f.plan()),/readback/);assert.equal(f.writes.length,1);
 });
 
@@ -125,15 +126,15 @@ function fleet(existing) {
  }};
  f.states=states; f.run=(dryRun,expectedPlan,approvedDigest=expectedPlan?pypiPreviewDigest(expectedPlan):undefined)=>runInventory({...f,dryRun,expectedPlan,approvedDigest});return f;
 }
-for(const existing of [7,15]) test(`pypi-only real controller request budget: ${existing} existing of 15`,async()=>{
+for(const existing of [7,8,15]) test(`pypi-only real controller request budget: ${existing} existing of 15`,async()=>{
  const f=fleet(existing);const preview=await f.run(true);
  assert.equal(preview.failures,0);assert.equal(f.reads,15+existing);assert.equal(f.writes.length,0);
- const budget=existing===7?58:34;assert.equal(pypiReadBudget(preview.plan.repositories.map(r=>r.pypi)),budget);
+ const budget=79-3*existing;assert.equal(pypiReadBudget(preview.plan.repositories.map(r=>r.pypi)),budget);
  // Protected apply is a distinct phase. No assumption of a fresh runner/IP:
  // the caller must wait until its actual remaining budget meets the gate.
  f.reads=0;f.remaining=budget-1;await assert.rejects(f.run(false,preview.plan),/insufficient/);assert.equal(f.reads,0);assert.equal(f.writes.length,0);
  f.remaining=60;const applied=await f.run(false,preview.plan);
- assert.equal(applied.failures,0);assert.equal(f.reads,existing===7?54:30);assert.equal(f.writes.length,existing===7?16:0);
+ assert.equal(applied.failures,0);assert.equal(f.reads,75-3*existing);assert.equal(f.writes.length,2*(15-existing));
  // An independent readback phase uses 30, with a four-request reserve.
  f.reads=0;f.remaining=60;const readback=await f.run(true);assert.equal(readback.failures,0);assert.equal(f.reads,30);assert.ok(readback.repositories.every(r=>r.status==='compliant'));
 });
@@ -174,4 +175,100 @@ test('complete environment pagination reused; incomplete or denied discovery can
  g.reader.get=async p=>p.includes('/environments?')?{total_count:101,environments:p.endsWith('page=1')?Array.from({length:100},(_,i)=>({id:i+2,name:`other-${i}`})):[clone(env)]}:original(p);
  assert.equal((await g.plan()).change,false);
  assert.ok(!g.reads.some(p=>p.endsWith('/environments/pypi')));
+});
+
+import { pypiReadbacks } from '../../tools/github/pypi-environment.mjs';
+import { createGitHubClient } from '../../tools/github/apply-repo-policy.mjs';
+const rechecks = () => ({...pypiReadbacks(),wait:async()=>{}});
+test('targeted read bypasses stale discovery; official environment 200 and branch 201 bodies bind exact created identities',async()=>{
+ const f=fixture();const plan=await f.plan();const reader=f.reader.get;
+ const write=f.api.write;
+ f.api=createGitHubClient({token:'fixture',allowWrites:true,fetchImpl:async(url,init)=>{
+  const result=await write(init.method,new URL(url).pathname,JSON.parse(init.body));
+  return new Response(JSON.stringify(result),{status:init.method==='PUT'?200:201});
+ }});
+ f.reader.get=async p=>f.writes.length && p.includes('/environments?')?{total_count:0,environments:[]}:reader(p);
+ const checks=rechecks();await applyPypi(f.api,f.reader,inventory,'package',plan,policy,undefined,plan,checks);
+ assert.deepEqual(f.writes.map(w=>w.method),['PUT','POST']);
+ assert.deepEqual(checks.diagnostics.map(d=>d.outcome),['matched','matched']);
+ assert.equal(checks.diagnostics[1].expected.branches[0].id,100);
+});
+test('entire absent before then expected permits GET-only recheck, never repeats create',async()=>{
+ const f=fixture();const plan=await f.plan();const get=f.reader.get;let stale=true;
+ f.reader.get=async p=>{
+  if(f.writes.length===1 && p.endsWith('/environments/pypi') && stale){stale=false;throw Object.assign(Error('HTTP 404'),{status:404});}
+  return get(p);
+ };
+ const checks=rechecks();await applyPypi(f.api,f.reader,inventory,'package',plan,policy,undefined,plan,checks);
+ assert.equal(checks.diagnostics[0].outcome,'converged');assert.equal(checks.diagnostics[0].attempts[0].observed,null);
+ assert.deepEqual(f.writes.map(w=>w.method),['PUT','POST']);
+});
+test('only complete pre-write persistence may converge; exhaustion and unexpected state never repeat writes',async()=>{
+ for(const kind of ['stale','unexpected-tag','changed-reviewers','changed-selection','denied']) {
+  const f=fixture(env);const plan=await f.plan();const get=f.reader.get;const checks=rechecks();
+  f.reader.get=async p=>{
+   if(f.writes.length){
+    if(kind==='denied')throw Object.assign(Error('HTTP 403'),{status:403});
+    if(p.includes('/deployment-branch-policies?'))return {total_count:kind==='unexpected-tag'?1:0,branch_policies:kind==='unexpected-tag'?[{id:100,name:'main',type:'tag'}]:[]};
+    if(p.endsWith('/environments/pypi'))return kind==='changed-reviewers'?{...clone(env),protection_rules:[]}:kind==='changed-selection'?{...clone(env),deployment_branch_policy:null}:clone(env);
+   }return get(p);
+  };
+  await assert.rejects(applyPypi(f.api,f.reader,inventory,'package',plan,policy,undefined,plan,checks),/readback mismatch/);
+  assert.equal(f.writes.length,1);assert.equal(checks.diagnostics[0].attempts.length,kind==='stale'?3:1);
+  assert.equal(checks.diagnostics[0].outcome,kind==='stale'?'exhausted':kind==='denied'?'read-error':'unexpected-state');
+ }
+});
+test('15-repo partial-rollout fixture with two restrictive empty resumptions fits including shared rechecks',async()=>{
+ const f=fleet(7);f.wait=async()=>{};
+ for(const n of ['package-7','package-8'])f.states[n].env=clone(env);
+ const preview=await f.run(true);assert.equal(pypiReadBudget(preview.plan.repositories.map(r=>r.pypi)),56);
+ for(const n of ['package-7','package-8']){
+  const state=f.states[n],get=state.reader.get;let stale=true;
+  state.reader.get=async p=>{
+   if(state.writes.length && p.includes('/deployment-branch-policies?') && stale){stale=false;return {total_count:0,branch_policies:[]};}
+   return get(p);
+  };
+ }
+ f.reads=0;f.remaining=60;const result=await f.run(false,preview.plan);
+ assert.equal(result.failures,0);assert.equal(f.reads,56);assert.equal(f.writes.length,14);
+ assert.equal(result.repositories.flatMap(r=>r.pypiReadbacks??[]).filter(d=>d.outcome==='converged').length,2);
+ assert.ok(f.writes.every(w=>w.resource.includes('/environments/pypi')));
+});
+
+test('generated branch_policy metadata may change while the complete prior grant state persists',async()=>{
+ const initial={...clone(env),protection_rules:[...clone(env.protection_rules),{id:10,type:'branch_policy'}]};
+ const f=fixture(initial);const plan=await f.plan();const get=f.reader.get;let policyReads=0;
+ f.reader.get=async p=>{
+  if(f.writes.length && p.endsWith('/environments/pypi'))return {...clone(initial),protection_rules:[...clone(env.protection_rules),{id:11,node_id:'generated',type:'branch_policy'}]};
+  if(f.writes.length && p.includes('/deployment-branch-policies?') && policyReads++===0)return {total_count:0,branch_policies:[]};
+  return get(p);
+ };
+ const checks=rechecks();await applyPypi(f.api,f.reader,inventory,'package',plan,policy,undefined,plan,checks);
+ assert.equal(f.writes.length,1);assert.equal(f.writes[0].method,'POST');
+ assert.equal(checks.diagnostics[0].outcome,'converged');assert.equal(checks.diagnostics[0].attempts.length,2);
+ assert.equal(checks.remaining,1);
+ assert.deepEqual(checks.diagnostics[0].attempts[0].observed.branches,[]);
+ assert.notDeepEqual(checks.diagnostics[0].attempts[0].observed.protections,plan.before.protections);
+});
+
+test('generated metadata never hides protection, identity, selection or grant changes',async()=>{
+ for(const kind of ['reviewer','wait-timer','bypass','selection','identity','grant']) {
+  const f=fixture(env);const plan=await f.plan();const get=f.reader.get;
+  f.reader.get=async p=>{
+   if(f.writes.length && p.endsWith('/environments/pypi')){
+    const observed=clone(env);observed.protection_rules.push({id:11,type:'branch_policy'});
+    if(kind==='reviewer')observed.protection_rules[1].reviewers[0].reviewer.id=8;
+    if(kind==='wait-timer')observed.protection_rules[0].wait_timer=0;
+    if(kind==='bypass')observed.can_admins_bypass=true;
+    if(kind==='selection')observed.deployment_branch_policy=null;
+    if(kind==='identity')observed.id=2;
+    return observed;
+   }
+   if(f.writes.length && p.includes('/deployment-branch-policies?'))return {total_count:kind==='grant'?1:0,branch_policies:kind==='grant'?[{id:100,name:'*',type:'branch'}]:[]};
+   return get(p);
+  };
+  const checks=rechecks();await assert.rejects(applyPypi(f.api,f.reader,inventory,'package',plan,policy,undefined,plan,checks),/readback mismatch/);
+  assert.equal(f.writes.length,1,kind);assert.equal(checks.remaining,2,kind);
+  assert.equal(checks.diagnostics[0].attempts.length,1,kind);assert.equal(checks.diagnostics[0].outcome,'unexpected-state',kind);
+ }
 });
