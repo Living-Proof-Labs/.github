@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // SPDX-License-Identifier: Apache-2.0
-import { validatePypi, pypiReadBudget, managesPypi, pypiPlan, applyPypi, publicEnvironmentReader } from './pypi-environment.mjs';
+import { validatePypi, pypiReadbacks, pypiReadBudget, managesPypi, pypiPlan, applyPypi, publicEnvironmentReader } from './pypi-environment.mjs';
 import { repositoryDefaults, validateDiscussionExceptions } from './repository-defaults.mjs';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { createHash } from 'node:crypto';
@@ -152,7 +152,7 @@ export async function runInventory({ api, inventory, policy, revision, dryRun, e
   if (typeof dryRun !== 'boolean' || typeof revision !== 'string' || !/^[a-f0-9]{40}$/.test(revision)) throw new Error('Boolean mode and exact source revision required.');
   const binding = { schema_version: 1, mode: pypiOnly ? 'pypi-only' : 'inventory', revision, implementation: implementationDigest(), inventory: digest(inventory), policy: digest(policy), owner: inventory.owner };
   if (!dryRun && (!expectedPlan || !equal(Object.fromEntries(Object.keys(binding).map(key => [key, expectedPlan[key]])), binding) || !equal(expectedPlan.repositories?.map(r => r.name), inventory.repositories))) throw new Error('Saved plan source, policy or complete inventory changed; no writes.');
-  if (pypiOnly) return runPypiOnly({ api, inventory, policy, binding, dryRun, expectedPlan, environmentReader, approvedDigest });
+  if (pypiOnly) return runPypiOnly({ api, inventory, policy, binding, dryRun, expectedPlan, environmentReader, approvedDigest, wait });
   const enrolled = policy.pypi_environments ?? [];
   let pypiReadError;
   if (enrolled.length) {
@@ -253,7 +253,7 @@ export function pypiPreviewDigest(plan) {
 }
 
 // Explicit rollout scope: no Pages, ruleset, general repository or secret writes.
-async function runPypiOnly({ api, inventory, policy, binding, dryRun, expectedPlan, environmentReader, approvedDigest }) {
+async function runPypiOnly({ api, inventory, policy, binding, dryRun, expectedPlan, environmentReader, approvedDigest, wait }) {
   if (!dryRun && !/^[a-f0-9]{64}$/.test(approvedDigest ?? "")) throw new Error("pypi-only apply requires the SHA-256 from a prior protected-main read-only preview; no writes.");
   const names = policy.pypi_environments ?? [];
   const required = dryRun ? 2 * names.length + 4 : pypiReadBudget(names.map(name => expectedPlan.repositories.find(r => r.name === name)?.pypi));
@@ -287,9 +287,12 @@ async function runPypiOnly({ api, inventory, policy, binding, dryRun, expectedPl
     if (previewDigest !== approvedDigest) throw new Error('Prior approved pypi preview digest differs from complete current state; no writes; preview again.');
     const mutationReads = pypiReadBudget(plan.repositories.filter(e => e.pypi).map(e => e.pypi)) - plan.repositories.filter(e => e.pypi).reduce((n,e)=>n+(e.pypi.before?2:1),0);
     await environmentReader.requireBudget(mutationReads); // pagination may have consumed the reserve
+    const readbacks = pypiReadbacks();
+    readbacks.wait = wait;
     for (const entry of plan.repositories.filter(e => e.pypi)) {
       const result = results.find(r => r.name === entry.name);
-      result.after.pypi = await applyPypi(api, environmentReader, inventory, entry.name, entry.pypi, policy, identities.get(entry.name), entry.pypi);
+      result.after.pypi = await applyPypi(api, environmentReader, inventory, entry.name, entry.pypi, policy, identities.get(entry.name), entry.pypi, readbacks);
+      result.pypiReadbacks = readbacks.diagnostics.filter(d => d.repository === entry.name);
     }
   }
   return {plan, dryRun, previewDigest, rateBudget, repositories:results, failures:results.filter(r=>r.failures.length).length, manual:[], protection:'pypi-only; no unrelated writes'};
