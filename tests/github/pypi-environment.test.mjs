@@ -68,7 +68,7 @@ test('unreadable, malformed and incomplete evidence never becomes absence',async
  const f=fixture();f.fail=404;await assert.rejects(f.plan(),/404/);assert.equal(f.writes.length,0);
  const g=fixture(env,[{id:9,name:'main'}]);await assert.rejects(g.plan(),/identity unverified/);
  const reader={get:async p=>p.endsWith('/package')?{full_name:'Living-Proof-Labs/package',visibility:'public',archived:false,disabled:false,default_branch:'main'}:{total_count:1,environments:[]}};
- await assert.rejects(pypiPlan(reader,inventory,'package'),/identity/);
+ await assert.rejects(pypiPlan(reader,inventory,'package'),/pagination/);
 });
 test('changed preview, failed write and failed readback stop without adding an allowance',async()=>{
  const f=fixture();const p=await f.plan();f.env=clone(env);await assert.rejects(f.apply(p),/changed/);assert.equal(f.writes.length,0);
@@ -100,7 +100,7 @@ test('changed protections during write fail readback before main is added',async
 
 test('public 404 is distinct from denied; rate shortage and missing rate evidence fail closed',async()=>{
  const reader=publicEnvironmentReader(async()=>({ok:false,status:404}));
- assert.equal(await reader.get('/repos/Living-Proof-Labs/package/environments/pypi'),null);
+ await assert.rejects(reader.get('/repos/Living-Proof-Labs/package/environments/pypi'),/404/);
  await assert.rejects(reader.get('/repos/Living-Proof-Labs/package'),/404/);
  for(const remaining of [57,undefined]) {
   const r=publicEnvironmentReader(async()=>({ok:true,json:async()=>({resources:{core:{remaining,limit:60,reset:2000000000}}})}));
@@ -108,7 +108,7 @@ test('public 404 is distinct from denied; rate shortage and missing rate evidenc
  }
 });
 
-import { runInventory } from '../../tools/github/reconcile-inventory.mjs';
+import { runInventory, pypiPreviewDigest } from '../../tools/github/reconcile-inventory.mjs';
 import { readFileSync } from 'node:fs';
 const baselinePolicy=JSON.parse(readFileSync(new URL('./fixtures/reconciliation-policy.json',import.meta.url)));
 function fleet(existing) {
@@ -123,7 +123,7 @@ function fleet(existing) {
  f.api={async get(resource){const name=resource.split('/')[3];return {full_name:`Living-Proof-Labs/${name}`,visibility:'public',archived:false,disabled:false,default_branch:'main'};},async write(method,resource,body){
   assert.match(resource,/\/environments\/pypi(?:\/deployment-branch-policies)?$/);f.writes.push({method,resource,body});const name=resource.split('/')[3];return states[name].api.write(method,resource.replace(name,'package'),body);
  }};
- f.run=(dryRun,expectedPlan)=>runInventory({...f,dryRun,expectedPlan});return f;
+ f.states=states; f.run=(dryRun,expectedPlan,approvedDigest=expectedPlan?pypiPreviewDigest(expectedPlan):undefined)=>runInventory({...f,dryRun,expectedPlan,approvedDigest});return f;
 }
 for(const existing of [7,15]) test(`pypi-only real controller request budget: ${existing} existing of 15`,async()=>{
  const f=fleet(existing);const preview=await f.run(true);
@@ -146,4 +146,32 @@ test('pypi-only saved plan cannot authorize full-inventory application',async()=
  const f=fleet(15);const expectedPlan=(await f.run(true)).plan;
  await assert.rejects(runInventory({...f,pypiOnly:false,dryRun:false,expectedPlan}),/Saved plan/);
  assert.equal(f.writes.length,0);
+});
+test('prior preview digest required; changed last repo including newly compliant causes zero writes',async()=>{
+ for(const digest of ['', 'f'.repeat(64)]) {
+  const f=fleet(7);const p=(await f.run(true)).plan;f.remaining=60;
+  await assert.rejects(f.run(false,p,digest),/SHA-256|digest/);assert.equal(f.writes.length,0);
+ }
+ const f=fleet(7);const prior=await f.run(true);const oldDigest=prior.previewDigest;
+ // The last formerly absent environment became compliant between owner preview
+ // and the apply dispatch's new preview. The same-run artifact must not approve it.
+ f.states['package-14'].env=clone(env);f.states['package-14'].branches=[clone(main)];f.remaining=60;
+ const sameRun=await f.run(true);f.remaining=60;
+ await assert.rejects(f.run(false,sameRun.plan,oldDigest),/digest/);assert.equal(f.writes.length,0);
+});
+test('canonical receipt ignores transport metadata but binds policy and observed IDs',async()=>{
+ const f=fleet(7);const p=(await f.run(true)).plan;const before=pypiPreviewDigest(p);
+ p.repositories[0].pypi.before.updated_at='later';p.repositories[0].pypi.before.url='https://example.invalid';
+ assert.equal(pypiPreviewDigest(p),before);p.repositories[0].pypi.before.id++;
+ assert.notEqual(pypiPreviewDigest(p),before);
+});
+test('complete environment pagination reused; incomplete or denied discovery cannot create',async()=>{
+ const f=fixture();const get=f.reader.get;
+ f.reader.get=async p=>p.includes('/environments?')?{total_count:1,environments:[]}:get(p);
+ await assert.rejects(f.plan(),/pagination/);assert.equal(f.writes.length,0);
+ for(const status of [403,404,429,503]) {f.fail=status;f.reader.get=get;await assert.rejects(f.plan());assert.equal(f.writes.length,0);}
+ const g=fixture(env,[main]);const original=g.reader.get;
+ g.reader.get=async p=>p.includes('/environments?')?{total_count:101,environments:p.endsWith('page=1')?Array.from({length:100},(_,i)=>({id:i+2,name:`other-${i}`})):[clone(env)]}:original(p);
+ assert.equal((await g.plan()).change,false);
+ assert.ok(!g.reads.some(p=>p.endsWith('/environments/pypi')));
 });

@@ -12,7 +12,7 @@ export function validatePypi(policy, inventory) {
 export const managesPypi = (policy, name) => policy.pypi_environments?.includes(name) === true;
 
 // A separate credential-free transport: never fall back from permission failure
-// to inferred absence. A public 404 is absence only after validated repository identity.
+// to inferred absence. Only complete public environment discovery establishes absence.
 export function publicEnvironmentReader(fetchImpl = globalThis.fetch) {
   return {
     async requireBudget(required) {
@@ -27,7 +27,6 @@ export function publicEnvironmentReader(fetchImpl = globalThis.fetch) {
     const response = await fetchImpl(`https://api.github.com${resource}`, {
       method: 'GET', redirect: 'error', signal: AbortSignal.timeout(30000), headers: { Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' }
     });
-    if (response.status === 404 && /\/environments\/pypi$/.test(resource)) return null;
     if (!response.ok) throw new Error(`Public environment GET ${resource}: HTTP ${response.status}; state unverified.`);
     const value = await response.json();
     if (value === null) throw new Error("Null public response is unverified, not a 404.");
@@ -42,8 +41,17 @@ export function validatePublicRepository(repo, inventory, name) {
 export async function pypiSnapshot(reader, inventory, name, repository) {
   const base = `/repos/${inventory.owner}/${name}`;
   validatePublicRepository(repository ?? await reader.get(base), inventory, name);
-  const env = await reader.get(`${base}/environments/pypi`);
-  if (env === null) return null;
+  const environments = []; let total;
+  for (let page = 1; page <= 10; page++) {
+    const data = await reader.get(`${base}/environments?per_page=100&page=${page}`);
+    if (!Array.isArray(data?.environments) || !Number.isSafeInteger(data.total_count) || data.total_count < 0 || data.environments.length > 100 || (total !== undefined && total !== data.total_count)) throw new Error('Incomplete environment discovery.');
+    total = data.total_count; environments.push(...data.environments);
+    if (environments.length === total) break;
+    if (environments.length > total || !data.environments.length || page === 10) throw new Error('Incomplete environment pagination.');
+  }
+  if (environments.some(e => !Number.isSafeInteger(e.id) || typeof e.name !== 'string' || !e.name) || new Set(environments.map(e => e.id)).size !== environments.length || new Set(environments.map(e => e.name.toLowerCase())).size !== environments.length) throw new Error('Invalid environment discovery identities.');
+  const env = environments.find(e => e.name.toLowerCase() === 'pypi');
+  if (!env) return null;
   if (!Number.isSafeInteger(env.id) || env.id <= 0 || env.name !== 'pypi' || !Array.isArray(env.protection_rules)) throw new Error('Environment identity or protections unverified.');
   const mode = env.deployment_branch_policy;
   if (mode !== null && (!mode || typeof mode.protected_branches !== 'boolean' || typeof mode.custom_branch_policies !== 'boolean' || mode.protected_branches && mode.custom_branch_policies)) throw new Error('Unknown deployment branch policy.');

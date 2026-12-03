@@ -96,7 +96,10 @@ The `website` exemption leaves HTTPS unmanaged, never disabled.
 
 Review the JSON plan and per-repository summary before dispatching apply. A dispatch
 creates its own fresh preview; it does not reuse a previous run’s observed plan.
-The `pypi` scope therefore independently refuses unexpected existing grants,
+For `pypi` apply, supply `approved_pypi_digest` from the prior read-only protected-main
+preview summary. The controller collects and compares the whole current batch to
+that canonical SHA-256 before any write; a same-run artifact alone cannot approve
+changed state. The `pypi` scope also independently refuses unexpected existing grants,
 limiting the initial rollout to no-ops, absent creation and restrictive empty resume.
 `repository-administration` is restricted to `main` and has no required reviewers.
 The plan binds source, implementation bytes,
@@ -386,8 +389,10 @@ Environment reads use a separate anonymous HTTPS transport against GitHub's
 public API after verifying active public repository identity and default branch
 `main`. Redirects are refused; environment policy data must fit one complete bounded page. A denied,
 missing endpoint, private repository, rate limit or unavailable response is never
-interpreted as an absent environment. Only an environment-specific public 404 after validated public repository identity
-can establish absence; denied responses remain unknown. This avoids adding Actions-read permission to the Settings
+interpreted as an absent environment. Only a successful complete paginated environment list can establish absence.
+Individual environment 404, denied, partial, rate-limited or unavailable responses
+never establish absence. The matching list entry supplies environment details,
+avoiding a redundant individual GET. This avoids adding Actions-read permission to the Settings
 App; environment and branch-policy writes reuse its existing Administration-write
 permission, as documented by GitHub for [environments](https://docs.github.com/en/rest/deployments/environments) and [deployment branch policies](https://docs.github.com/en/rest/deployments/branch-policies). No App manifest, permission, credential or secret changes are needed.
 
@@ -451,10 +456,14 @@ failed protected phase with the same reviewed source. No token, grant, retry loo
 or IP rotation is added. A changed saved plan requires a new preview.
 
 Authenticated repository metadata already read by the controller supplies the
-public/active/main identity check. Each environment is read once and each present
-policy once per phase. A no-op is not rechecked in apply. For a changed environment,
-the fresh snapshot guards its first write and each immediate two-request readback
-guards the next mutation; no unrelated operation intervenes.
+public/active/main identity check. Environment discovery is fully paginated (bounded to ten pages); each present
+policy is read once per phase. Extra discovery pages consume the available budget;
+a second pre-write budget check refuses the entire batch if that leaves too few
+reads for mutations and their readbacks. A no-op is not rechecked in apply. For a changed environment,
+the complete batch snapshot and approved digest guard the first write, and each
+immediate two-request readback guards the next mutation for that environment.
+The batch comparison is not an atomic snapshot: the no-concurrent-admin condition
+still applies during collection and application.
 
 The observed seven-existing/eight-missing layout costs 22 public reads in preview,
 54 in apply (including all mutation readbacks), and 30 in independent final
@@ -466,3 +475,13 @@ phase until reset. Larger/unexpected plans also stop before writes when their
 bounded requirement cannot fit. Concurrent unrelated API consumers can consume
 quota; any resulting read failure stops the apply without automatic retries and
 may leave earlier restrictive creations, requiring fresh review before resumption.
+
+For CLI application, pass `--pypi-only --apply --expected-plan PLAN.json
+--approved-digest SHA256`. The workflow input is conditionally mandatory only for
+`pypi` apply, leaving preview and the existing generic controller unchanged. The
+receipt canonicalizes object keys and binds source, policy, inventory, repository
+identity, observed managed state and planned action. Timestamps and transport
+metadata are excluded. Any state difference, including a formerly absent
+environment becoming compliant, rejects the entire batch with zero writes and
+requires a new read-only preview and approval digest. No digest or a mismatched
+digest likewise permits no writes.

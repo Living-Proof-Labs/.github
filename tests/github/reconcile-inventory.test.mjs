@@ -35,7 +35,7 @@ function fixture(names = canonical.repositories) {
       const [, name, suffix] = match, state = states[name]; assert.ok(state);
       if (f.failRead?.(name, suffix)) throw new GitHubApiError(403, 'denied', 'GET', resource);
       if (suffix === '') return structuredClone(state.repo);
-      if (suffix.startsWith('/environments?')) return {total_count:1,environments:[{id:1,name:'pypi'}]};
+      if (suffix.startsWith('/environments?')) return {total_count:1,environments:[{id:1,name:'pypi',protection_rules:[],can_admins_bypass:true,deployment_branch_policy:{protected_branches:false,custom_branch_policies:true}}]};
       if (suffix === '/environments/pypi') return {id:1,name:'pypi',protection_rules:[],can_admins_bypass:true,deployment_branch_policy:{protected_branches:false,custom_branch_policies:true}};
       if (suffix.startsWith('/environments/pypi/deployment-branch-policies?')) return {total_count:1,branch_policies:[{id:1,name:'main',type:'branch'}]};
       if (suffix === '/pages') {
