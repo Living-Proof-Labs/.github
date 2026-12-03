@@ -6,18 +6,6 @@
   ],
   "repositories": [
     {
-      "name": "livingproof-evaluator-health",
-      "id": 1470971898
-    },
-    {
-      "name": "livingproof-evaluator-run",
-      "id": 1455876308
-    },
-    {
-      "name": "livingproof-evaluator-scenario",
-      "id": 1453440585
-    },
-    {
       "name": "livingproof-unitree-g1",
       "id": 1441484729
     },
