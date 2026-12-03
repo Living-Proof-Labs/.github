@@ -3,6 +3,9 @@ import { isDeepStrictEqual as equal } from 'node:util';
 import { setTimeout as sleep } from 'node:timers/promises';
 
 // At most two extra snapshots across the whole apply (four public GETs).
+// The first recheck exceeds the observed max-age/s-maxage=60 seconds.
+// This is an observation allowance, not proof of the origin consistency mechanism.
+const stabilizationDelays = [65000, 5000];
 export const pypiReadbacks = () => ({ remaining: 2, diagnostics: [], wait: sleep });
 
 const selection = { protected_branches: false, custom_branch_policies: true };
@@ -20,17 +23,20 @@ export const managesPypi = (policy, name) => policy.pypi_environments?.includes(
 export function publicEnvironmentReader(fetchImpl = globalThis.fetch) {
   return {
     async requireBudget(required) {
-      const response = await fetchImpl('https://api.github.com/rate_limit', { method: 'GET', redirect: 'error', signal: AbortSignal.timeout(30000), headers: { Accept: 'application/vnd.github+json' } });
+      const response = await fetchImpl('https://api.github.com/rate_limit', { method: 'GET', redirect: 'error', signal: AbortSignal.timeout(30000), headers: { Accept: 'application/vnd.github+json', 'Cache-Control': 'no-cache' } });
       if (!response.ok) throw new Error(`Public rate budget unavailable: HTTP ${response.status}; no writes.`);
       const core = (await response.json()).resources?.core;
       if (!Number.isSafeInteger(core?.remaining) || !Number.isSafeInteger(core?.limit) || !Number.isSafeInteger(core?.reset) || core.remaining < required || core.remaining > core.limit || core.remaining < 0 || core.reset <= Math.floor(Date.now() / 1000)) throw new Error(`Public rate budget insufficient/unverified: need ${required}, remaining ${core?.remaining ?? 'unknown'}, reset ${core?.reset ?? 'unknown'}; wait for reset and rerun this protected phase; no writes.`);
       return { required, remaining: core.remaining, reset: core.reset };
     },
-    async get(resource) {
+    async get(resource, { observations } = {}) {
     if (!/^\/repos\/Living-Proof-Labs\/[A-Za-z0-9_.-]+(?:\/environments(?:\/pypi(?:\/deployment-branch-policies)?)?)?(?:\?per_page=100&page=[1-9][0-9]*)?$/.test(resource)) throw new Error('Public environment read outside scope.');
     const response = await fetchImpl(`https://api.github.com${resource}`, {
-      method: 'GET', redirect: 'error', signal: AbortSignal.timeout(30000), headers: { Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' }
+      method: 'GET', redirect: 'error', signal: AbortSignal.timeout(30000), headers: { Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'Cache-Control': 'no-cache' }
     });
+    if (observations) observations.push({ resource, status: response.status,
+      headers: Object.fromEntries(['date', 'age', 'cache-control', 'etag', 'x-github-request-id']
+        .map(name => [name, response.headers?.get(name)?.slice(0, 256)]).filter(([,value]) => value != null)) });
     if (!response.ok) {
       const error = new Error(`Public environment GET ${resource}: HTTP ${response.status}; state unverified.`);
       error.status = response.status;
@@ -68,9 +74,9 @@ function environmentState(env) {
   if (mode !== null && (!mode || typeof mode.protected_branches !== 'boolean' || typeof mode.custom_branch_policies !== 'boolean' || mode.protected_branches && mode.custom_branch_policies)) throw new Error('Unknown deployment branch policy.');
   return { id: env.id, selection: mode, protections: env.protection_rules, can_admins_bypass: env.can_admins_bypass };
 }
-async function snapshotFromEnvironment(reader, base, env) {
+async function snapshotFromEnvironment(reader, base, env, options) {
   const state = environmentState(env);
-  const data = await reader.get(`${base}/environments/pypi/deployment-branch-policies?per_page=100&page=1`);
+  const data = await reader.get(`${base}/environments/pypi/deployment-branch-policies?per_page=100&page=1`, options);
   const branches = data?.branch_policies;
   if (!Array.isArray(branches) || !Number.isSafeInteger(data.total_count) || data.total_count !== branches.length || branches.length > 100) throw new Error('Incomplete or oversized policy pagination.');
   if (branches.some(b => !Number.isSafeInteger(b.id) || b.id <= 0 || typeof b.name !== 'string' || !b.name || !['branch', 'tag'].includes(b.type)) || new Set(branches.map(b => b.id)).size !== branches.length) throw new Error('Branch/tag identity unverified or duplicate.');
@@ -126,19 +132,19 @@ export async function applyPypi(api, reader, inventory, name, expected, policy, 
     readbacks.diagnostics.push(diagnostic);
     const comparable = s => s && ({ id: s.id, selection: s.selection, ...protectionState(s), branches: s.branches });
     for (let attempt = 0; ; attempt++) {
-      const observation = { attempt: attempt + 1, delay_ms: attempt ? 1000 * attempt : 0 };
+      const observation = { attempt: attempt + 1, delay_ms: attempt ? stabilizationDelays[attempt - 1] : 0, http: [] };
       diagnostic.attempts.push(observation);
       try {
         if (observation.delay_ms) await readbacks.wait(observation.delay_ms);
         let env;
-        try { env = await reader.get(base); }
+        try { env = await reader.get(base, { observations: observation.http }); }
         catch (error) {
           // Only a post-create targeted 404 may be the already-proven absent
           // pre-write state. Preview discovery never infers absence from 404.
           if (before === null && error.status === 404) env = null;
           else throw error;
         }
-        observation.observed = env === null ? null : await snapshotFromEnvironment(reader, `/repos/${inventory.owner}/${name}`, env);
+        observation.observed = env === null ? null : await snapshotFromEnvironment(reader, `/repos/${inventory.owner}/${name}`, env, { observations: observation.http });
       } catch (error) {
         observation.error = error.message; diagnostic.outcome = 'read-error'; break;
       }
