@@ -86,14 +86,18 @@ It is dated evidence, not a current API measurement.
 ## Apply a reviewed change
 
 Open **Actions → Apply repository settings → Run workflow** on `main`.
-**Apply** is the only input and defaults to false. Every run previews the entire
-canonical inventory; there is no repository selector, HTTPS mode, or scope
-checkbox. Normal reconciliation includes general settings, sponsorships, known
+**Apply** defaults to false. **Scope** defaults to `pypi`, the bounded Python
+environment rollout described below; `all` explicitly selects the pre-existing
+full-inventory controller and requires separate authorization. There is no
+repository selector. Full reconciliation includes general settings, sponsorships, known
 immutable-release state, Pages setup and HTTPS. Repository-specific HTTPS
 exceptions come from the local policy manifest with validated names and reasons.
 The `website` exemption leaves HTTPS unmanaged, never disabled.
 
-Review the JSON plan and per-repository summary before dispatching apply.
+Review the JSON plan and per-repository summary before dispatching apply. A dispatch
+creates its own fresh preview; it does not reuse a previous run’s observed plan.
+The `pypi` scope therefore independently refuses unexpected existing grants,
+limiting the initial rollout to no-ops, absent creation and restrictive empty resume.
 `repository-administration` is restricted to `main` and has no required reviewers.
 The plan binds source, implementation bytes,
 inventory, policy, identity and writable observations. Global binding changes
@@ -367,7 +371,10 @@ register a PyPI project, configure a trusted publisher, publish a package, or
 change a release workflow.
 
 Use the existing protected settings preview/apply/readback workflow and
-`task github:settings:reconcile -- --dry-run --plan-output artifacts/settings-plan.json`.
+`task github:settings:reconcile -- --pypi-only --dry-run --plan-output artifacts/settings-plan.json`.
+Select workflow scope `pypi` (the default). This scope cannot write general
+repository settings, Pages, rulesets or secrets; scope is bound into the saved
+plan. The pre-existing `all` scope requires separate authorization.
 Preview makes no writes even with an Administration-write token. Application
 requires the saved source/policy/inventory-bound plan, a fresh matching snapshot,
 and the existing explicitly selected protected-main apply operation. This change
@@ -377,15 +384,17 @@ missing or wrong policy is drift, and denied/incomplete evidence is unverified.
 
 Environment reads use a separate anonymous HTTPS transport against GitHub's
 public API after verifying active public repository identity and default branch
-`main`. Redirects are refused and pagination is bounded and complete. A denied,
+`main`. Redirects are refused; environment policy data must fit one complete bounded page. A denied,
 missing endpoint, private repository, rate limit or unavailable response is never
-interpreted as an absent environment. Only a successful complete environment list
-can establish absence. This avoids adding Actions-read permission to the Settings
+interpreted as an absent environment. Only an environment-specific public 404 after validated public repository identity
+can establish absence; denied responses remain unknown. This avoids adding Actions-read permission to the Settings
 App; environment and branch-policy writes reuse its existing Administration-write
 permission, as documented by GitHub for [environments](https://docs.github.com/en/rest/deployments/environments) and [deployment branch policies](https://docs.github.com/en/rest/deployments/branch-policies). No App manifest, permission, credential or secret changes are needed.
 
 Creation selects restrictive custom branch policies before adding `main`.
-Reconciliation deletes extra branch/tag policies before adding a missing `main`,
+The initial rollout refuses unexpected existing branch/tag grants rather than
+deleting them. A verifiably restrictive empty custom policy may resume on a fresh
+plan by adding `main`,
 then verifies exact selection and typed branch policy after each write. Repeated
 application is a no-op. Other environments and secrets are never addressed.
 Existing environments are never PUT or recreated: wait timers, reviewers,
@@ -431,3 +440,29 @@ it is not an operator Python distribution. The remaining inventoried repositorie
 (`.github`, Collaboration Guidelines and Website) have no distributable Python
 manifest in the inspected trees. They are deliberately excluded. Revisit this
 explicit subset in a reviewed policy change when product packaging changes.
+
+### Public read budgets and protected phases
+
+Preview, apply and readback are separate protected jobs. Each checks the anonymous
+GitHub core rate budget using `/rate_limit` before proceeding. A new runner is
+never assumed to have a fresh quota. Insufficient or unavailable budget stops the
+phase before writes and reports the reset time; wait for that reset and rerun the
+failed protected phase with the same reviewed source. No token, grant, retry loop,
+or IP rotation is added. A changed saved plan requires a new preview.
+
+Authenticated repository metadata already read by the controller supplies the
+public/active/main identity check. Each environment is read once and each present
+policy once per phase. A no-op is not rechecked in apply. For a changed environment,
+the fresh snapshot guards its first write and each immediate two-request readback
+guards the next mutation; no unrelated operation intervenes.
+
+The observed seven-existing/eight-missing layout costs 22 public reads in preview,
+54 in apply (including all mutation readbacks), and 30 in independent final
+readback. Gates reserve four more requests: preview/readback require 34 available,
+and this apply requires 58. Fifteen already-correct environments need 30 per phase
+and no writes. These numbers do not imply a combined 106-read workflow fits one
+60-request hourly window. A shared exhausted quota deliberately blocks the next
+phase until reset. Larger/unexpected plans also stop before writes when their
+bounded requirement cannot fit. Concurrent unrelated API consumers can consume
+quota; any resulting read failure stops the apply without automatic retries and
+may leave earlier restrictive creations, requiring fresh review before resumption.

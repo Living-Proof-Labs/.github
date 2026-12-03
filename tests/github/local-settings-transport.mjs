@@ -9,6 +9,7 @@ export function response(resource, { method = 'GET', body, mode = process.env.SE
   if (process.env.SETTINGS_REQUEST_LOG) appendFileSync(process.env.SETTINGS_REQUEST_LOG, `${method} ${resource}\n`);
   const url = new URL(resource, 'https://api.github.com/');
   if (url.origin !== 'https://api.github.com') throw new Error(`Forbidden host: ${url.origin}`);
+  if (url.pathname === '/rate_limit') return {resources:{core:{remaining:60,limit:60,reset:2000000000}}};
   if (url.pathname === '/graphql') {
     if (!/^query\b/.test(body.query.trim())) throw new Error('Mutation forbidden');
     return { data: { repository: { id: `NODE_${body.variables.name ?? body.variables.repository}`, hasSponsorshipsEnabled: mode === 'drift' } } };
@@ -33,5 +34,5 @@ export function response(resource, { method = 'GET', body, mode = process.env.SE
 // Loaded with NODE_OPTIONS for subprocess CLI tests, never production.
 if (process.env.SETTINGS_MOCK_NETWORK === '1') globalThis.fetch = async (url, init = {}) => new Response(JSON.stringify(response(String(url), { method: init.method ?? 'GET', body: init.body ? JSON.parse(init.body) : undefined })));
 export function fixtureApi(mode, observedPolicy = policy, observedInventory = inventory) {
-  return { get: async p => response(p, { mode, observedPolicy, observedInventory }), graphql: async (query, variables) => response('/graphql', { mode, method: 'POST', body: { query, variables }, observedPolicy, observedInventory }), write: async () => { throw new Error('No fixture writes'); } };
+  return { requireBudget: async () => {}, get: async p => response(p, { mode, observedPolicy, observedInventory }), graphql: async (query, variables) => response('/graphql', { mode, method: 'POST', body: { query, variables }, observedPolicy, observedInventory }), write: async () => { throw new Error('No fixture writes'); } };
 }

@@ -27,6 +27,7 @@ function fixture(names = canonical.repositories) {
   const f = { inventory, policy: p, revision, states, writes, reads, delays: [] };
   f.wait = async ms => { f.delays.push(ms); };
   f.api = {
+    async requireBudget() {},
     async get(resource) {
       reads.push(resource); if (f.onRead) await f.onRead(resource);
       const match = resource.match(/^\/repos\/Living-Proof-Labs\/([^/]+)(.*)$/);
@@ -364,7 +365,8 @@ test('CLI preview and apply retain parseable complete reports with mocked transp
     assert.equal(u.origin, 'https://api.github.com');
     try {
       let value;
-      if (u.pathname === '/graphql') { const body = JSON.parse(init.body); value = await f.api.graphql(body.query, body.variables); }
+      if (u.pathname === '/rate_limit') value = {resources:{core:{remaining:60,limit:60,reset:2000000000}}};
+      else if (u.pathname === '/graphql') { const body = JSON.parse(init.body); value = await f.api.graphql(body.query, body.variables); }
       else if (init.method === 'GET') value = await f.api.get(u.pathname + u.search);
       else value = await f.api.write(init.method, u.pathname, init.body ? JSON.parse(init.body) : undefined);
       return new Response(JSON.stringify(value ?? {}));

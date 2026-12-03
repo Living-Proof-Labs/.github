@@ -8,6 +8,7 @@ export async function annotatePypi(text, policy, inventory, reader) {
   const matches = [...text.matchAll(/^(\d+) difference\(s\) found; (\d+) error\(s\)\.$/gm)];
   if (matches.length !== 1 || /^  environment\.pypi:/m.test(text)) throw new Error('Missing or duplicate pypi audit baseline.');
   let differences = Number(matches[0][1]);
+  if (policy.pypi_environments?.length) await reader.requireBudget(3 * policy.pypi_environments.length + 4);
   const lines = [], seen = new Set();
   for (const line of text.split('\n')) {
     lines.push(line);

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { pypiPlan, applyPypi, publicEnvironmentReader, validatePypi } from '../../tools/github/pypi-environment.mjs';
+import { pypiPlan, pypiReadBudget, applyPypi, publicEnvironmentReader, validatePypi } from '../../tools/github/pypi-environment.mjs';
 import { annotatePypi } from '../../tools/github/audit-pypi.mjs';
 import { decide } from '../../tools/github/audit-status.mjs';
 const inventory = {owner:'Living-Proof-Labs',repositories:['package']};
@@ -10,7 +10,7 @@ const selected = {protected_branches:false,custom_branch_policies:true};
 const clone = x => structuredClone(x);
 function fixture(env = null, branches = []) {
  const f = {env:clone(env),branches:clone(branches),writes:[],reads:[]};
- f.reader = {async get(p) {
+ f.reader = {async requireBudget() {}, async get(p) {
   f.reads.push(p);
   if (f.fail) throw new Error(`HTTP ${f.fail}`);
   if (p.endsWith('/package')) return {full_name:'Living-Proof-Labs/package',visibility:'public',archived:false,disabled:false,default_branch:'main'};
@@ -53,9 +53,9 @@ test('preview missing is read only; create restrictive, read back, then add main
 test('existing compliant leaves reviewers, wait timer, bypass and every other setting untouched',async()=>{
  const f=fixture(env,[main]);assert.equal((await f.plan()).change,false);await f.apply(await f.plan());assert.deepEqual(f.writes,[]);assert.deepEqual(f.env,env);
 });
-test('remove wildcard branches and main tag before adding branch main',async()=>{
+test('initial rollout refuses wildcard branches and main tags without destructive correction',async()=>{
  const f=fixture(env,[{id:2,name:'*',type:'branch'},{id:3,name:'main',type:'tag'}]);
- await f.apply(await f.plan());assert.deepEqual(f.writes.map(w=>w.method),['DELETE','DELETE','POST']);assert.deepEqual(f.env,env);
+ await assert.rejects(f.apply(await f.plan()),/Unexpected existing/);assert.deepEqual(f.writes,[]);assert.deepEqual(f.env,env);
 });
 test('wrong selection modes are known drift but fail closed without rewriting protections',async()=>{
  for (const mode of [null,{protected_branches:true,custom_branch_policies:false}]) {
@@ -68,7 +68,7 @@ test('unreadable, malformed and incomplete evidence never becomes absence',async
  const f=fixture();f.fail=404;await assert.rejects(f.plan(),/404/);assert.equal(f.writes.length,0);
  const g=fixture(env,[{id:9,name:'main'}]);await assert.rejects(g.plan(),/identity unverified/);
  const reader={get:async p=>p.endsWith('/package')?{full_name:'Living-Proof-Labs/package',visibility:'public',archived:false,disabled:false,default_branch:'main'}:{total_count:1,environments:[]}};
- await assert.rejects(pypiPlan(reader,inventory,'package'),/pagination/);
+ await assert.rejects(pypiPlan(reader,inventory,'package'),/identity/);
 });
 test('changed preview, failed write and failed readback stop without adding an allowance',async()=>{
  const f=fixture();const p=await f.plan();f.env=clone(env);await assert.rejects(f.apply(p),/changed/);assert.equal(f.writes.length,0);
@@ -86,17 +86,64 @@ test('unenrolled writes and private repositories fail before mutation',async()=>
  const get=f.reader.get;f.reader.get=async p=>{const data=await get(p);if(p.endsWith('/package')) data.visibility='private';return data;};
  await assert.rejects(f.plan(),/public/);
 });
-test('pagination follows every page and rejects duplicate policy IDs',async()=>{
+test('oversized and duplicate policy pages fail closed',async()=>{
  const f=fixture(env,[main]);const get=f.reader.get;
- f.reader.get=async p=>{
-  if(p.includes('/environments?')) return {total_count:101,environments:p.endsWith('page=1')?Array.from({length:100},(_,i)=>({id:i+2,name:`other-${i}`})):[clone(env)]};
-  return get(p);
- };
- assert.equal((await f.plan()).change,false);
- f.branches.push({...main,name:'*'});await assert.rejects(f.plan(),/duplicate/);
+ f.reader.get=async p=>p.includes('/deployment-branch-policies?')?{total_count:101,branch_policies:[main]}:get(p);
+ await assert.rejects(f.plan(),/pagination/);
+ f.reader.get=get;f.branches.push({...main,name:'*'});await assert.rejects(f.plan(),/duplicate/);
 });
 test('changed protections during write fail readback before main is added',async()=>{
- const f=fixture(env,[{id:2,name:'*',type:'tag'}]);const write=f.api.write;
+ const f=fixture(env,[]);const write=f.api.write;
  f.api.write=async(...args)=>{await write(...args);f.env.protection_rules=[];};
  await assert.rejects(f.apply(await f.plan()),/readback/);assert.equal(f.writes.length,1);
+});
+
+test('public 404 is distinct from denied; rate shortage and missing rate evidence fail closed',async()=>{
+ const reader=publicEnvironmentReader(async()=>({ok:false,status:404}));
+ assert.equal(await reader.get('/repos/Living-Proof-Labs/package/environments/pypi'),null);
+ await assert.rejects(reader.get('/repos/Living-Proof-Labs/package'),/404/);
+ for(const remaining of [57,undefined]) {
+  const r=publicEnvironmentReader(async()=>({ok:true,json:async()=>({resources:{core:{remaining,limit:60,reset:2000000000}}})}));
+  await assert.rejects(r.requireBudget(58),/insufficient/);
+ }
+});
+
+import { runInventory } from '../../tools/github/reconcile-inventory.mjs';
+import { readFileSync } from 'node:fs';
+const baselinePolicy=JSON.parse(readFileSync(new URL('./fixtures/reconciliation-policy.json',import.meta.url)));
+function fleet(existing) {
+ const names=Array.from({length:15},(_,i)=>`package-${i}`);
+ const states=Object.fromEntries(names.map((n,i)=>[n,fixture(i<existing?env:null,i<existing?[main]:[])]));
+ const inv={schema_version:1,owner:'Living-Proof-Labs',repositories:names};
+ const p={...clone(baselinePolicy),pypi_environments:names};delete p.pages.https_enforced_exempt;
+ const f={reads:0,remaining:60,writes:[],requested:[],inventory:inv,policy:p,revision:'a'.repeat(40),pypiOnly:true};
+ f.environmentReader={async requireBudget(n){f.requested.push(n);if(f.remaining<n)throw Error('insufficient budget; no writes');},async get(resource){
+  f.reads++;f.remaining--;const name=resource.split('/')[3];return states[name].reader.get(resource.replace(name,'package'));
+ }};
+ f.api={async get(resource){const name=resource.split('/')[3];return {full_name:`Living-Proof-Labs/${name}`,visibility:'public',archived:false,disabled:false,default_branch:'main'};},async write(method,resource,body){
+  assert.match(resource,/\/environments\/pypi(?:\/deployment-branch-policies)?$/);f.writes.push({method,resource,body});const name=resource.split('/')[3];return states[name].api.write(method,resource.replace(name,'package'),body);
+ }};
+ f.run=(dryRun,expectedPlan)=>runInventory({...f,dryRun,expectedPlan});return f;
+}
+for(const existing of [7,15]) test(`pypi-only real controller request budget: ${existing} existing of 15`,async()=>{
+ const f=fleet(existing);const preview=await f.run(true);
+ assert.equal(preview.failures,0);assert.equal(f.reads,15+existing);assert.equal(f.writes.length,0);
+ const budget=existing===7?58:34;assert.equal(pypiReadBudget(preview.plan.repositories.map(r=>r.pypi)),budget);
+ // Protected apply is a distinct phase. No assumption of a fresh runner/IP:
+ // the caller must wait until its actual remaining budget meets the gate.
+ f.reads=0;f.remaining=budget-1;await assert.rejects(f.run(false,preview.plan),/insufficient/);assert.equal(f.reads,0);assert.equal(f.writes.length,0);
+ f.remaining=60;const applied=await f.run(false,preview.plan);
+ assert.equal(applied.failures,0);assert.equal(f.reads,existing===7?54:30);assert.equal(f.writes.length,existing===7?16:0);
+ // An independent readback phase uses 30, with a four-request reserve.
+ f.reads=0;f.remaining=60;const readback=await f.run(true);assert.equal(readback.failures,0);assert.equal(f.reads,30);assert.ok(readback.repositories.every(r=>r.status==='compliant'));
+});
+test('wrong existing grant in saved fleet preview refuses the whole batch before writes',async()=>{
+ const f=fleet(7);const plan=(await f.run(true)).plan;
+ plan.repositories[0].pypi.blocked='unexpected drift';f.remaining=60;
+ await assert.rejects(f.run(false,plan),/blocked/);assert.equal(f.writes.length,0);
+});
+test('pypi-only saved plan cannot authorize full-inventory application',async()=>{
+ const f=fleet(15);const expectedPlan=(await f.run(true)).plan;
+ await assert.rejects(runInventory({...f,pypiOnly:false,dryRun:false,expectedPlan}),/Saved plan/);
+ assert.equal(f.writes.length,0);
 });
