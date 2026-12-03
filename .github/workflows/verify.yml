@@ -29,6 +29,13 @@ jobs:
         run: task docs:check:live
         env:
           GH_TOKEN: ${{ github.token }}
+      - name: Check Renovate Dependency Dashboards
+        # Scheduled and manual runs only: a missing Renovate installation is an
+        # organization setting, not something a pull request can fix (.github#208).
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        run: task renovate:check:live
+        env:
+          GH_TOKEN: ${{ github.token }}
   docs-preview:
     name: Organization docs preview (publisher build and checks)
     runs-on: ubuntu-24.04
