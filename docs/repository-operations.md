@@ -380,13 +380,12 @@ Unreadable, partial or unsafe plans fail that check; safe creation drift is show
 for review without writing. After a normal protected merge changes the declared
 PyPI package set or its inventory membership, `reconcile-pypi.yml` automatically
 reconciles only that scope. Unrelated main pushes and unrelated policy fields do
-not activate it. This rollout also adds a versioned
-`config/github/pypi-activation.json` marker for exactly Evaluator Health, Run,
-Scenario, Unitree G1, Unitree Go1 and Specs. Its addition activates this reviewed
-merge even though those six are already declared. It permits only restrictive
+not activate it. This recovery updates the versioned
+`config/github/pypi-activation.json` marker for exactly Unitree G1, Unitree Go1 and Specs. Its change activates this reviewed
+merge even though those three are already declared. It permits only restrictive
 creation or adding main to a restrictive empty environment. Marker entries bind
 exact repository names and numeric IDs; any same-name replacement stops the
-whole batch before writes. The other nine environments are outside this activation
+whole batch before writes. The other twelve environments are outside this activation
 and are not rediscovered or claimed freshly verified. The unchanged marker does
 not retrigger later unrelated pushes, and no duplicate manual apply follows it.
 The reconciliation does not wait for the strict live-settings audit, which would
@@ -481,9 +480,9 @@ reads use the workflow token with its existing contents-read permission, not a
 new Settings App grant. That separate client is read-only. Environment reads remain public;
 no Actions-read grant or credential workaround is added. The job first reserves
 two calls per scoped package plus four reserve calls for bounded discovery
-(16 for the six-entry activation, 34 for an explicit all-enrolled repair). After that one discovery,
+(10 for the three-entry activation, 34 for an explicit all-enrolled repair). After that one discovery,
 it checks the remaining budget for exactly the needed changed-entry readbacks
-plus four extra GETs shared by all stabilization attempts. Additional list pages
+plus two extra GETs per planned mutation (one complete recheck). Additional list pages
 consume quota; insufficient remaining budget stops before any mutation.
 
 Compliant entries are skipped and their discovery evidence is retained. Changed
@@ -494,24 +493,25 @@ is point-in-time evidence, not an assertion against subsequent outside changes.
 On the exact managed push, the ordinary strict job waits for this same-workflow
 reconciliation and downloads its exact-commit receipt. It validates source,
 selection, repository IDs and complete successful entries, then performs all
-non-PyPI audits without another public PyPI scan. The six verified entries are
-reported as matches; the nine outside activation are explicit skipped cases,
+non-PyPI audits without another public PyPI scan. The three verified entries are
+reported as matches; the twelve outside activation are explicit skipped cases,
 not newly passing claims. A missing, failed or mismatched receipt fails closed.
 The release gate requires both reconciliation and the remaining strict audit.
 Unrelated pushes, schedules and manual audits retain the independent full PyPI
-drift audit. No gate waits on a prior strict audit that the missing six would fail.
+drift audit. No gate waits on a prior strict audit that the missing environments would fail.
 
 With single-page discovery:
 
 | Initial state | Public discovery | Changed-entry reads | Extra GET reserve | Actual public GETs including two rate checks | Writes |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Six-only activation, all absent | 6 | 24 | 4 | 32 | 12 |
-| 7 correct, 8 absent (all-enrolled repair) | 22 | 32 | 4 | 56 | 16 |
-| 9 correct, 6 absent (all-enrolled repair) | 24 | 24 | 4 | 50 | 12 |
-| 15 correct | 30 | 0 | 4 | 32 | 0 |
+| Three-only recovery activation, all absent | 3 | 12 | 12 | 17 | 6 |
+| Six-target scope, all absent | 6 | 24 | 24 | 32 | 12 |
+| 7 correct, 8 absent (refused: budget exceeds 60) | 22 | 32 | 32 | 56 | 16 |
+| 12 correct, 3 absent (all-enrolled repair) | 27 | 12 | 12 | 41 | 6 |
+| 15 correct | 30 | 0 | 0 | 32 | 0 |
 
-The four-call reserve is not spent unless needed; seven/eight plus all four
-rechecks uses 60 calls including rate checks. Authenticated metadata additionally
+The operation-scaled reserve is not spent unless needed. Three absent targets
+use at most 29 public requests including rate checks; six use at most 56. Authenticated metadata additionally
 uses one repository identity read per scoped package, two initial protected-main
 reads, and one protected-main read before each actual mutation. The six-absent
 activation therefore uses 6 metadata reads and 14 protected-main reads. Prior PR or unrelated
@@ -519,8 +519,11 @@ traffic can consume the same public quota: no runner/IP reset is assumed. Missin
 budget, malformed/partial state and any unexpected grant or protection stop safely.
 
 Only the complete canonical pre-write state may receive GET-only stabilization:
-a first 65-second wait and a final 5-second wait, at most two extra snapshots
-across the batch. No-cache requests ask for revalidation but do not guarantee
+one 65-second wait per actual mutation, reserved from the complete plan.
+A mutation cannot borrow another mutation’s allowance. Three absent targets
+allow at most 390 seconds of stabilization waits (six mutations); six allow
+780 seconds. The existing 20-minute job timeout bounds total wall time,
+including network calls. Persistent prior state after that single recheck fails closed. No-cache requests ask for revalidation but do not guarantee
 origin consistency. Unexpected identity, reviewer/role, timer, bypass, selection
 or branch/tag changes fail immediately. Mutation replay, deletion of unexpected
 grants and resetting environments are never supported. A restrictive empty

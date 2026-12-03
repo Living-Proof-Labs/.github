@@ -315,7 +315,7 @@ async function runPypiOnly({ api, inventory, policy, binding, dryRun, expectedPl
     const mutationReads = pypiReadBudget(plan.repositories.filter(e => e.pypi).map(e => e.pypi)) - plan.repositories.filter(e => e.pypi).reduce((n,e)=>n+(e.pypi.before?2:1),0);
     await environmentReader.requireBudget(mutationReads); // pagination may have consumed the reserve
     if (reconcileMain) await verifyMainSource(sourceApi, binding.revision, sourceContext);
-    const readbacks = pypiReadbacks();
+    const readbacks = pypiReadbacks(plan.repositories.filter(e => e.pypi).map(e => e.pypi));
     readbacks.wait = wait;
     for (const entry of plan.repositories.filter(e => e.pypi)) {
       const result = results.find(r => r.name === entry.name);

@@ -2,11 +2,14 @@
 import { isDeepStrictEqual as equal } from 'node:util';
 import { setTimeout as sleep } from 'node:timers/promises';
 
-// At most two extra snapshots across the whole apply (four public GETs).
+// Scoped controllers allocate one complete recheck per planned mutation.
+// The default retains the existing standalone helper behavior.
 // The first recheck exceeds the observed max-age/s-maxage=60 seconds.
 // This is an observation allowance, not proof of the origin consistency mechanism.
 const stabilizationDelays = [65000, 5000];
-export const pypiReadbacks = () => ({ remaining: 2, diagnostics: [], wait: sleep });
+const changedOperations = plans => plans.reduce((n, p) => n + (p.change ? (p.before ? 1 : 2) : 0), 0);
+export const pypiReadbacks = plans => ({ remaining: plans ? changedOperations(plans) : 2,
+  perMutation: plans ? 1 : 2, diagnostics: [], wait: sleep });
 
 const selection = { protected_branches: false, custom_branch_policies: true };
 const desired = { name: 'main', type: 'branch' };
@@ -83,7 +86,7 @@ async function snapshotFromEnvironment(reader, base, env, options) {
   return { ...state,
     branches: branches.map(({id, name, type}) => ({id, name, type})).sort((a,b) => a.id-b.id) };
 }
-// Four requests reserve two GET-only readback rechecks for the entire batch. Write requests use
+// Reserve one complete GET-only recheck per planned mutation. Write requests use
 // the existing App budget; these bounds cover anonymous reads only.
 export function pypiReadBudget(plans) {
   let reads = 0;
@@ -94,7 +97,7 @@ export function pypiReadBudget(plans) {
     if (!plan.before) reads += 4; // restrictive create + main, two readbacks
     else reads += 2; // restrictive empty environment: add main and read back
   }
-  return reads + 4;
+  return reads + 2 * changedOperations(plans);
 }
 const correct = s => s && equal(s.selection, selection) && s.branches.length === 1 && s.branches[0].name === 'main' && s.branches[0].type === 'branch';
 export async function pypiPlan(reader, inventory, name, repository) {
@@ -154,7 +157,7 @@ export async function applyPypi(api, reader, inventory, name, expected, policy, 
         diagnostic.outcome = attempt ? 'converged' : 'matched'; current = after; return;
       }
       if (!equal(comparable(after), comparable(before))) { diagnostic.outcome = 'unexpected-state'; break; }
-      if (readbacks.remaining === 0) { diagnostic.outcome = 'exhausted'; break; }
+      if (attempt >= (readbacks.perMutation ?? 2) || readbacks.remaining === 0) { diagnostic.outcome = 'exhausted'; break; }
       readbacks.remaining--;
     }
     throw new Error(`pypi readback mismatch; stop, no automatic write retry. ${JSON.stringify(diagnostic)}`);

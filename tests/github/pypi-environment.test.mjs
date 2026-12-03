@@ -126,10 +126,10 @@ function fleet(existing) {
  }};
  f.states=states; f.run=(dryRun,expectedPlan,approvedDigest=expectedPlan?pypiPreviewDigest(expectedPlan):undefined)=>runInventory({...f,dryRun,expectedPlan,approvedDigest});return f;
 }
-for(const existing of [7,8,15]) test(`pypi-only real controller request budget: ${existing} existing of 15`,async()=>{
+for(const existing of [11,12,15]) test(`pypi-only real controller request budget: ${existing} existing of 15`,async()=>{
  const f=fleet(existing);const preview=await f.run(true);
  assert.equal(preview.failures,0);assert.equal(f.reads,15+existing);assert.equal(f.writes.length,0);
- const budget=79-3*existing;assert.equal(pypiReadBudget(preview.plan.repositories.map(r=>r.pypi)),budget);
+ const budget=135-7*existing;assert.equal(pypiReadBudget(preview.plan.repositories.map(r=>r.pypi)),budget);
  // Protected apply is a distinct phase. No assumption of a fresh runner/IP:
  // the caller must wait until its actual remaining budget meets the gate.
  f.reads=0;f.remaining=budget-1;await assert.rejects(f.run(false,preview.plan),/insufficient/);assert.equal(f.reads,0);assert.equal(f.writes.length,0);
@@ -139,7 +139,7 @@ for(const existing of [7,8,15]) test(`pypi-only real controller request budget: 
  f.reads=0;f.remaining=60;const readback=await f.run(true);assert.equal(readback.failures,0);assert.equal(f.reads,30);assert.ok(readback.repositories.every(r=>r.status==='compliant'));
 });
 test('wrong existing grant in saved fleet preview refuses the whole batch before writes',async()=>{
- const f=fleet(7);const plan=(await f.run(true)).plan;
+ const f=fleet(12);const plan=(await f.run(true)).plan;
  plan.repositories[0].pypi.blocked='unexpected drift';f.remaining=60;
  await assert.rejects(f.run(false,plan),/blocked/);assert.equal(f.writes.length,0);
 });
@@ -150,10 +150,10 @@ test('pypi-only saved plan cannot authorize full-inventory application',async()=
 });
 test('prior preview digest required; changed last repo including newly compliant causes zero writes',async()=>{
  for(const digest of ['', 'f'.repeat(64)]) {
-  const f=fleet(7);const p=(await f.run(true)).plan;f.remaining=60;
+  const f=fleet(12);const p=(await f.run(true)).plan;f.remaining=60;
   await assert.rejects(f.run(false,p,digest),/SHA-256|digest/);assert.equal(f.writes.length,0);
  }
- const f=fleet(7);const prior=await f.run(true);const oldDigest=prior.previewDigest;
+ const f=fleet(12);const prior=await f.run(true);const oldDigest=prior.previewDigest;
  // The last formerly absent environment became compliant between owner preview
  // and the apply dispatch's new preview. The same-run artifact must not approve it.
  f.states['package-14'].env=clone(env);f.states['package-14'].branches=[clone(main)];f.remaining=60;
@@ -161,7 +161,7 @@ test('prior preview digest required; changed last repo including newly compliant
  await assert.rejects(f.run(false,sameRun.plan,oldDigest),/digest/);assert.equal(f.writes.length,0);
 });
 test('canonical receipt ignores transport metadata but binds policy and observed IDs',async()=>{
- const f=fleet(7);const p=(await f.run(true)).plan;const before=pypiPreviewDigest(p);
+ const f=fleet(12);const p=(await f.run(true)).plan;const before=pypiPreviewDigest(p);
  p.repositories[0].pypi.before.updated_at='later';p.repositories[0].pypi.before.url='https://example.invalid';
  assert.equal(pypiPreviewDigest(p),before);p.repositories[0].pypi.before.id++;
  assert.notEqual(pypiPreviewDigest(p),before);
@@ -218,21 +218,22 @@ test('only complete pre-write persistence may converge; exhaustion and unexpecte
   assert.equal(checks.diagnostics[0].outcome,kind==='stale'?'exhausted':kind==='denied'?'read-error':'unexpected-state');
  }
 });
-test('15-repo partial-rollout fixture with two restrictive empty resumptions fits including shared rechecks',async()=>{
- const f=fleet(7);f.wait=async()=>{};
- for(const n of ['package-7','package-8'])f.states[n].env=clone(env);
- const preview=await f.run(true);assert.equal(pypiReadBudget(preview.plan.repositories.map(r=>r.pypi)),56);
- for(const n of ['package-7','package-8']){
-  const state=f.states[n],get=state.reader.get;let stale=true;
+test('four stale successful creations each receive a bounded recheck without replay',async()=>{
+ const f=mainFleet(11);const waits=[];f.wait=async ms=>waits.push(ms);
+ for(const state of Object.values(f.states)){
+  const get=state.reader.get;let stale=true;
   state.reader.get=async p=>{
-   if(state.writes.length && p.includes('/deployment-branch-policies?') && stale){stale=false;return {total_count:0,branch_policies:[]};}
+   if(state.writes.length===2 && p.includes('/deployment-branch-policies?') && stale){stale=false;return {total_count:0,branch_policies:[]};}
    return get(p);
   };
  }
- f.reads=0;f.remaining=60;const result=await f.run(false,preview.plan);
- assert.equal(result.failures,0);assert.equal(f.reads,56);assert.equal(f.writes.length,14);
- assert.equal(result.repositories.flatMap(r=>r.pypiReadbacks??[]).filter(d=>d.outcome==='converged').length,2);
- assert.ok(f.writes.every(w=>w.resource.includes('/environments/pypi')));
+ const result=await f.reconcile();
+ assert.equal(result.failures,0);assert.equal(f.writes.length,8);assert.equal(f.reads,50);
+ assert.deepEqual(waits,[65000,65000,65000,65000]);
+ assert.equal(result.repositories.flatMap(r=>r.pypiReadbacks??[]).filter(d=>d.outcome==='converged').length,4);
+});
+test('all-enrolled repair exceeding the public budget refuses before writing',async()=>{
+ const f=mainFleet(9);await assert.rejects(f.reconcile(),/insufficient/);assert.equal(f.writes.length,0);
 });
 
 test('generated branch_policy metadata may change while the complete prior grant state persists',async()=>{
@@ -319,7 +320,7 @@ function mainFleet(existing) {
  f.reconcile=()=>runInventory({...f,dryRun:false,reconcileMain:true,sourceContext:mainContext});
  return f;
 }
-for(const existing of [7,9,15])test(`trusted main ${existing}/15: one live discovery, changed-only readbacks, no receipt`,async()=>{
+for(const existing of [11,12,15])test(`trusted main ${existing}/15: one live discovery, changed-only readbacks, no receipt`,async()=>{
  const f=mainFleet(existing);const result=await f.reconcile();
  assert.equal(result.failures,0);assert.equal(f.reads,75-3*existing);
  assert.equal(f.writes.length,2*(15-existing));assert.equal(f.branchReads,2+2*(15-existing));
@@ -330,7 +331,7 @@ for(const existing of [7,9,15])test(`trusted main ${existing}/15: one live disco
 });
 test('trusted main refuses changed protection/source, unexpected last grant and insufficient budget before any mutation',async()=>{
  for(const kind of ['moved','drift','quota','partial']){
-  const f=mainFleet(7);
+  const f=mainFleet(12);
   if(kind==='moved')f.moved=true;
   if(kind==='quota')f.remaining=40;
   if(kind==='drift'){f.states['package-14'].env=clone(env);f.states['package-14'].branches=[{id:99,name:'*',type:'tag'}];}
@@ -354,17 +355,17 @@ test('required PR preview accepts safe planned changes but refuses unknown or de
  const g=fixture(env,[{id:8,name:'*',type:'branch'}]);await assert.rejects(annotatePypi(text,policy,inventory,g.reader,true),/Required PyPI preview incomplete/);assert.equal(g.writes.length,0);
 });
 test('main partial failure retains final receipts and stops subsequent writes without replay',async()=>{
- const f=mainFleet(7);f.wait=async()=>{};
- const state=f.states['package-8'],get=state.reader.get;
+ const f=mainFleet(12);f.wait=async()=>{};
+ const state=f.states['package-13'],get=state.reader.get;
  state.reader.get=async p=>{if(state.writes.length && p.endsWith('/environments/pypi'))throw Error('unavailable');return get(p);};
  const report=await f.reconcile();
  assert.ok(report.failures>0);
- assert.equal(report.repositories[7].status,'verified');
- assert.equal(report.repositories[7].after.pypi.change,false);
- assert.equal(report.repositories[8].status,'unresolved');
- assert.equal(report.repositories[9].status,'unresolved');
- assert.equal(f.states['package-8'].writes.length,1);
- assert.equal(f.states['package-9'].writes.length,0);
+ assert.equal(report.repositories[12].status,'verified');
+ assert.equal(report.repositories[12].after.pypi.change,false);
+ assert.equal(report.repositories[13].status,'unresolved');
+ assert.equal(report.repositories[14].status,'unresolved');
+ assert.equal(f.states['package-13'].writes.length,1);
+ assert.equal(f.states['package-14'].writes.length,0);
 });
 test('activation binds exact committed entries and authenticated IDs; missing or subset selection cannot broaden',async()=>{
  for(const kind of ['valid','wrong-id','missing','empty','subset','wrong-mode']){
@@ -383,8 +384,8 @@ test('activation binds exact committed entries and authenticated IDs; missing or
  }
 });
 test('main advancing during stabilization stops the next mutation without another discovery',async()=>{
- const f=mainFleet(7);const get=f.states['package-7'].reader.get;let stale=true;
- f.states['package-7'].reader.get=async p=>{if(f.states['package-7'].writes.length===1&&p.endsWith('/environments/pypi')&&stale){stale=false;throw Object.assign(Error('absent'),{status:404});}return get(p);};
+ const f=mainFleet(12);const get=f.states['package-12'].reader.get;let stale=true;
+ f.states['package-12'].reader.get=async p=>{if(f.states['package-12'].writes.length===1&&p.endsWith('/environments/pypi')&&stale){stale=false;throw Object.assign(Error('absent'),{status:404});}return get(p);};
  f.wait=async()=>{f.moved=true;};
  const r=await f.reconcile();assert.ok(r.failures>0);assert.equal(f.writes.length,1);assert.equal(f.writes[0].method,'PUT');
 });
@@ -413,4 +414,18 @@ test('bounded activation PR preview reads only declared activation entries, no s
  let budget;f.reader.requireBudget=async n=>{budget=n;};
  const out=await annotatePypi('Living-Proof-Labs/package\nLiving-Proof-Labs/other\n0 difference(s) found; 0 error(s).',p,inv,f.reader,true,undefined,['package']);
  assert.equal(budget,7);assert.match(out,/environment.pypi: deferred/);assert.ok(f.reads.every(p=>!p.includes('/other')));assert.equal(f.writes.length,0);
+});
+
+test('one mutation cannot consume another operation allowance when prior state persists',async()=>{
+ const f=fixture(),plan=await f.plan(),get=f.reader.get;
+ f.reader.get=async p=>{if(f.writes.length && p.endsWith('/environments/pypi'))throw Object.assign(Error('absent'),{status:404});return get(p);};
+ const checks=pypiReadbacks([plan]);const waits=[];checks.wait=async ms=>waits.push(ms);
+ await assert.rejects(applyPypi(f.api,f.reader,inventory,'package',plan,policy,undefined,plan,checks),/readback mismatch/);
+ assert.deepEqual(waits,[65000]);assert.equal(f.writes.length,1);assert.equal(checks.remaining,1);
+});
+test('changed-operation budgets bound six absent and three compliant plus three absent scopes',()=>{
+ const absent={before:null,change:true},correct={before:{},change:false};
+ assert.equal(pypiReadBudget(Array(6).fill(absent))+2,56);
+ assert.equal(pypiReadBudget([...Array(3).fill(correct),...Array(3).fill(absent)])+2,35);
+ assert.equal(pypiReadbacks(Array(15).fill(correct)).remaining,0);
 });
