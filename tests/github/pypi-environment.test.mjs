@@ -252,12 +252,13 @@ test('generated branch_policy metadata may change while the complete prior grant
 });
 
 test('generated metadata never hides protection, identity, selection or grant changes',async()=>{
- for(const kind of ['reviewer','wait-timer','bypass','selection','identity','grant']) {
+ for(const kind of ['reviewer','reviewer-role','wait-timer','bypass','selection','identity','grant']) {
   const f=fixture(env);const plan=await f.plan();const get=f.reader.get;
   f.reader.get=async p=>{
    if(f.writes.length && p.endsWith('/environments/pypi')){
     const observed=clone(env);observed.protection_rules.push({id:11,type:'branch_policy'});
     if(kind==='reviewer')observed.protection_rules[1].reviewers[0].reviewer.id=8;
+    if(kind==='reviewer-role')observed.protection_rules[1].reviewers[0].type='User';
     if(kind==='wait-timer')observed.protection_rules[0].wait_timer=0;
     if(kind==='bypass')observed.can_admins_bypass=true;
     if(kind==='selection')observed.deployment_branch_policy=null;
@@ -271,4 +272,37 @@ test('generated metadata never hides protection, identity, selection or grant ch
   assert.equal(f.writes.length,1,kind);assert.equal(checks.remaining,2,kind);
   assert.equal(checks.diagnostics[0].attempts.length,1,kind);assert.equal(checks.diagnostics[0].outcome,'unexpected-state',kind);
  }
+});
+
+test('public reads request ordinary cache revalidation and expose only bounded diagnostic headers',async()=>{
+ const seen=[];const reader=publicEnvironmentReader(async(url,init)=>{
+  seen.push({url,init});return new Response(JSON.stringify({total_count:0,branch_policies:[]}),{status:200,headers:{age:'3','x-github-request-id':'trace',authorization:'never-record',etag:'x'.repeat(300)}});
+ });
+ const observations=[];
+ await reader.get('/repos/Living-Proof-Labs/package/environments/pypi/deployment-branch-policies?per_page=100&page=1',{observations});
+ assert.equal(seen[0].init.headers['Cache-Control'],'no-cache');
+ assert.equal(seen[0].init.headers.Authorization,undefined);
+ assert.equal(observations[0].headers.age,'3');
+ assert.equal(observations[0].headers.etag.length,256);
+ assert.equal(observations[0].headers.authorization,undefined);
+ assert.equal(seen.length,1);
+});
+
+test('Booster-style POST with prior empty state beyond three seconds converges within the same GET budget',async()=>{
+ const f=fixture(),plan=await f.plan(),get=f.reader.get;
+ const write=f.api.write;
+ f.api.write=async(...args)=>{const result=await write(...args);if(args[0]==='POST'){f.branches[0].id=69295164;return clone(f.branches[0]);}return result;};
+ let elapsed=0;const waits=[];
+ f.reader.get=async p=>{
+  if(f.writes.length===2 && p.includes('/deployment-branch-policies?') && elapsed<70000)return {total_count:0,branch_policies:[]};
+  return get(p);
+ };
+ const checks={...pypiReadbacks(),wait:async ms=>{waits.push(ms);elapsed+=ms;}};
+ await applyPypi(f.api,f.reader,inventory,'package',plan,policy,undefined,plan,checks);
+ assert.deepEqual(waits,[65000,5000]);assert.equal(checks.remaining,0);
+ assert.deepEqual(f.writes.map(w=>w.method),['PUT','POST']);
+ assert.equal(checks.diagnostics[1].expected.branches[0].id,69295164);
+ assert.equal(checks.diagnostics[1].outcome,'converged');
+ assert.equal(checks.diagnostics[1].attempts.length,3);
+ assert.deepEqual(checks.diagnostics[1].attempts.slice(0,2).map(a=>a.observed.branches),[[],[]]);
 });

@@ -168,3 +168,33 @@ installation token is described in the repository README under
 Apps is the [owner guide](GITHUB-APPS.md). The
 [agent directory](../config/github/agents.json) lists the agents that have
 GitHub Apps, with each role and manifest path. It does not list every agent.
+
+### Scoped PyPI read-after-write observations
+
+PyPI reconciliation never retries a PUT or POST. A readback that still equals
+its complete canonical pre-write state may use at most two extra targeted
+snapshots across the entire batch, after 65 seconds and then 5 seconds. The
+first wait exceeds the 60-second `max-age` and `s-maxage` observed on GitHub's
+public responses; that observation does not establish caching as the cause of
+stale state or guarantee convergence. An unexpected environment identity,
+selection, reviewer, bypass flag, timer or branch/tag grant stops immediately.
+
+Public reads request `Cache-Control: no-cache` (ordinary cache revalidation,
+not cache busting). Readback diagnostics retain only status and bounded Date,
+Age, Cache-Control, ETag and GitHub request ID headers. Complete branch-list
+readback remains mandatory: a POST response or a GET of one rule cannot prove
+that no extra grants exist. Missing or failed reads remain unverified.
+
+The request budget is unchanged: four extra public GETs for the entire batch,
+reserved before any mutation. Delays add at most 130 seconds across the batch (two separate writes may
+each consume their first 65-second wait);
+each GET still has a 30-second timeout (at most 250 seconds for an individual
+write's three two-GET observations). Exhaustion requires a new protected preview
+and digest; it never automatically reapplies a mutation. Keep the independent
+complete final readback phase. Existing App grants are unchanged; authenticated
+environment/policy reads require Actions read, which this App does not have.
+No anonymous quota cycling, credential substitution or parallel manual writer
+is supported.
+
+References: [GitHub branch-policy permissions](https://docs.github.com/en/rest/deployments/branch-policies)
+and [HTTP request no-cache semantics](https://www.rfc-editor.org/rfc/rfc9111.html#section-5.2.1.4).
