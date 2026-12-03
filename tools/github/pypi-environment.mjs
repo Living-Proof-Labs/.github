@@ -146,7 +146,7 @@ export async function applyPypi(api, reader, inventory, name, expected, policy, 
       if (equal(comparable(after), comparable(expected))) {
         diagnostic.outcome = attempt ? 'converged' : 'matched'; current = after; return;
       }
-      if (!equal(after, before)) { diagnostic.outcome = 'unexpected-state'; break; }
+      if (!equal(comparable(after), comparable(before))) { diagnostic.outcome = 'unexpected-state'; break; }
       if (readbacks.remaining === 0) { diagnostic.outcome = 'exhausted'; break; }
       readbacks.remaining--;
     }

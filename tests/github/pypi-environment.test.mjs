@@ -234,3 +234,41 @@ test('15-repo partial-rollout fixture with two restrictive empty resumptions fit
  assert.equal(result.repositories.flatMap(r=>r.pypiReadbacks??[]).filter(d=>d.outcome==='converged').length,2);
  assert.ok(f.writes.every(w=>w.resource.includes('/environments/pypi')));
 });
+
+test('generated branch_policy metadata may change while the complete prior grant state persists',async()=>{
+ const initial={...clone(env),protection_rules:[...clone(env.protection_rules),{id:10,type:'branch_policy'}]};
+ const f=fixture(initial);const plan=await f.plan();const get=f.reader.get;let policyReads=0;
+ f.reader.get=async p=>{
+  if(f.writes.length && p.endsWith('/environments/pypi'))return {...clone(initial),protection_rules:[...clone(env.protection_rules),{id:11,node_id:'generated',type:'branch_policy'}]};
+  if(f.writes.length && p.includes('/deployment-branch-policies?') && policyReads++===0)return {total_count:0,branch_policies:[]};
+  return get(p);
+ };
+ const checks=rechecks();await applyPypi(f.api,f.reader,inventory,'package',plan,policy,undefined,plan,checks);
+ assert.equal(f.writes.length,1);assert.equal(f.writes[0].method,'POST');
+ assert.equal(checks.diagnostics[0].outcome,'converged');assert.equal(checks.diagnostics[0].attempts.length,2);
+ assert.equal(checks.remaining,1);
+ assert.deepEqual(checks.diagnostics[0].attempts[0].observed.branches,[]);
+ assert.notDeepEqual(checks.diagnostics[0].attempts[0].observed.protections,plan.before.protections);
+});
+
+test('generated metadata never hides protection, identity, selection or grant changes',async()=>{
+ for(const kind of ['reviewer','wait-timer','bypass','selection','identity','grant']) {
+  const f=fixture(env);const plan=await f.plan();const get=f.reader.get;
+  f.reader.get=async p=>{
+   if(f.writes.length && p.endsWith('/environments/pypi')){
+    const observed=clone(env);observed.protection_rules.push({id:11,type:'branch_policy'});
+    if(kind==='reviewer')observed.protection_rules[1].reviewers[0].reviewer.id=8;
+    if(kind==='wait-timer')observed.protection_rules[0].wait_timer=0;
+    if(kind==='bypass')observed.can_admins_bypass=true;
+    if(kind==='selection')observed.deployment_branch_policy=null;
+    if(kind==='identity')observed.id=2;
+    return observed;
+   }
+   if(f.writes.length && p.includes('/deployment-branch-policies?'))return {total_count:kind==='grant'?1:0,branch_policies:kind==='grant'?[{id:100,name:'*',type:'branch'}]:[]};
+   return get(p);
+  };
+  const checks=rechecks();await assert.rejects(applyPypi(f.api,f.reader,inventory,'package',plan,policy,undefined,plan,checks),/readback mismatch/);
+  assert.equal(f.writes.length,1,kind);assert.equal(checks.remaining,2,kind);
+  assert.equal(checks.diagnostics[0].attempts.length,1,kind);assert.equal(checks.diagnostics[0].outcome,'unexpected-state',kind);
+ }
+});
