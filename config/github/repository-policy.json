@@ -385,5 +385,22 @@
       "min_entries_to_merge": 0,
       "min_entries_to_merge_wait_minutes": 0
     }
-  }
+  },
+  "pypi_environments": [
+    "capability-verifier",
+    "livingproof",
+    "livingproof-booster-t1",
+    "livingproof-capability-report",
+    "livingproof-common",
+    "livingproof-evaluator",
+    "livingproof-evaluator-health",
+    "livingproof-evaluator-run",
+    "livingproof-evaluator-scenario",
+    "livingproof-health",
+    "livingproof-sim-gazebo",
+    "livingproof-sim-mujoco",
+    "livingproof-unitree-g1",
+    "livingproof-unitree-go1",
+    "robot-capability-specs"
+  ]
 }

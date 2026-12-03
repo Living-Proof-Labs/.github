@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // SPDX-License-Identifier: Apache-2.0
+import { validatePypi, managesPypi, pypiPlan, applyPypi, publicEnvironmentReader } from './pypi-environment.mjs';
 import { repositoryDefaults, validateDiscussionExceptions } from './repository-defaults.mjs';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { createHash } from 'node:crypto';
@@ -21,6 +22,9 @@ export const help = `Usage: task github:settings:reconcile -- --dry-run --plan-o
 Reconcile EVERY registered repository using the local policy. No target or scope
 checkboxes. Preview never writes. Apply requires the saved plan from this source
 revision, inventory and policy; each repository is checked again before writes.
+Declared package repositories also require pypi allowing only branch main, no tags.
+Environment reads are anonymous for validated public repositories; writes use
+the existing Administration permission, never PyPI credentials or registration.
 Known general settings, sponsorships, immutable releases and Pages (including
 HTTPS) are reconciled. Repository-specific required checks and merge queues, when configured,
 are added without removing stronger existing protection. Website's policy HTTPS exemption remains unmanaged.
@@ -34,10 +38,11 @@ from the environment. --report-output FILE, --summary-output FILE and --junit FI
 --fail-on-drift makes a preview fail on changes as well as unresolved state.
 `;
 const digest = value => createHash('sha256').update(JSON.stringify(value)).digest('hex');
-const implementationDigest = () => digest(['repository-defaults.mjs', 'reconcile-inventory.mjs', 'reconcile-ruleset.mjs', 'required-checks.mjs', 'apply-repo-policy.mjs', 'setup-pages.mjs', 'pages-https.mjs', 'verify-inventory.mjs', 'redact-secrets.mjs'].map(file => readFileSync(new URL(file, import.meta.url), 'utf8')));
+const implementationDigest = () => digest(['pypi-environment.mjs', 'repository-defaults.mjs', 'reconcile-inventory.mjs', 'reconcile-ruleset.mjs', 'required-checks.mjs', 'apply-repo-policy.mjs', 'setup-pages.mjs', 'pages-https.mjs', 'verify-inventory.mjs', 'redact-secrets.mjs'].map(file => readFileSync(new URL(file, import.meta.url), 'utf8')));
 const fields = new Set(['has_wiki', 'has_issues', 'has_discussions', 'has_projects', 'pull_request_creation_policy', 'allow_merge_commit', 'allow_squash_merge', 'allow_rebase_merge', 'merge_commit_title', 'merge_commit_message', 'allow_update_branch', 'allow_auto_merge', 'delete_branch_on_merge']);
 
 export function validateConfiguration(inventory, policy) {
+  validatePypi(policy, inventory);
   validateDiscussionExceptions(policy, inventory);
   validateInventory(inventory); validatePolicy(policy); validateRequiredChecks(policy, inventory); strengthenRuleset(null, policy.main_ruleset);
   if (inventory.owner !== 'Living-Proof-Labs' || new Set(inventory.repositories.map(n => n.toLowerCase())).size !== inventory.repositories.length) throw new Error('Expected unique Living-Proof-Labs inventory.');
@@ -135,7 +140,7 @@ function writablePlan(entry) {
   return value;
 }
 
-export async function runInventory({ api, inventory, policy, revision, dryRun, expectedPlan, wait = sleep }) {
+export async function runInventory({ api, inventory, policy, revision, dryRun, expectedPlan, wait = sleep, environmentReader = publicEnvironmentReader() }) {
   validateConfiguration(inventory, policy);
   if (typeof dryRun !== 'boolean' || typeof revision !== 'string' || !/^[a-f0-9]{40}$/.test(revision)) throw new Error('Boolean mode and exact source revision required.');
   const binding = { schema_version: 1, mode: 'inventory', revision, implementation: implementationDigest(), inventory: digest(inventory), policy: digest(policy), owner: inventory.owner };
@@ -156,12 +161,19 @@ export async function runInventory({ api, inventory, policy, revision, dryRun, e
     catch (error) { entry.pagesError = error.message; }
     try { entry.ruleset = await rulesetPlan(api, inventory, name, policy); }
     catch (error) { entry.rulesetError = error.message; }
+    if (managesPypi(policy, name)) {
+      try { entry.pypi = await pypiPlan(environmentReader, inventory, name); }
+      catch (error) { entry.pypiError = error.message; }
+    }
+    result.pypi = entry.pypi ?? (entry.pypiError ? { error: entry.pypiError } : undefined);
     result.changes = structuredClone(entry.settings?.lines ?? []);
+    if (entry.pypi?.change) result.changes.push({ setting: 'environment.pypi', current: entry.pypi.before, desired: entry.pypi.desired });
     result.ruleset = entry.ruleset ?? { error: entry.rulesetError };
     if (entry.ruleset?.write) result.changes.push({ setting: 'main_ruleset', current: entry.ruleset.before, desired: entry.ruleset.write.body });
     result.pages = entry.pages ?? { error: entry.pagesError };
     result.failures.push(...(entry.settings?.failures ?? []));
-    for (const key of ['settingsError', 'pagesError', 'rulesetError']) if (entry[key]) result.failures.push({ setting: key, message: entry[key] });
+    if (entry.pypi?.blocked) result.failures.push({ setting: 'environment.pypi', message: entry.pypi.blocked });
+    for (const key of ['settingsError', 'pagesError', 'rulesetError', 'pypiError']) if (entry[key]) result.failures.push({ setting: key, message: entry[key] });
     if (!dryRun && !equal(writablePlan(entry), writablePlan(expectedPlan.repositories.find(r => r.name === name)))) {
       result.status = 'unresolved';
       result.failures.push({ setting: 'plan', message: 'Repository changed since preview; no writes for this repository. Review a fresh plan.' });
@@ -183,6 +195,10 @@ export async function runInventory({ api, inventory, policy, revision, dryRun, e
           await verifySettingsWrite({ api, inventory, name, policy, before: beforeWrite, expected: current, setting: write.setting, diagnostics: result.settingsReadbacks, wait });
         }
       } catch (error) { result.failures.push({ setting: 'apply', message: error.message }); }
+      if (entry.pypi) {
+        try { result.after.pypi = await applyPypi(api, environmentReader, inventory, name, entry.pypi, policy); }
+        catch (error) { result.failures.push({ setting: 'environment.pypi', message: error.message }); }
+      }
       if (entry.pages) {
         try { result.after.pages = await runPages({ ...pagesArgs, dryRun: false, expectedPlan: entry.pages }); }
         catch (error) { result.failures.push({ setting: 'pages', message: error.message }); }
@@ -240,7 +256,7 @@ export async function main(argv, { env = process.env, fetchImpl = globalThis.fet
     const read = file => JSON.parse(readFileSync(file, 'utf8'));
     const revision = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim();
     const token = requireToken(env);
-    const report = await runInventory({ api: createGitHubClient({ token, fetchImpl, allowWrites: !dryRun }), inventory: read(path.join(root, 'config/github/repositories.json')), policy: readPolicyFile(), revision, dryRun, expectedPlan: options['--expected-plan'] ? read(options['--expected-plan']) : undefined });
+    const report = await runInventory({ api: createGitHubClient({ token, fetchImpl, allowWrites: !dryRun }), inventory: read(path.join(root, 'config/github/repositories.json')), policy: readPolicyFile(), revision, dryRun, environmentReader: publicEnvironmentReader(fetchImpl), expectedPlan: options['--expected-plan'] ? read(options['--expected-plan']) : undefined });
     const save = (file, text) => { if (file) { mkdirSync(path.dirname(file), { recursive: true }); writeFileSync(file, redactSecrets(text, token)); } };
     save(options['--plan-output'], JSON.stringify(report.plan, null, 2) + '\n');
     save(options['--report-output'], JSON.stringify(report, null, 2) + '\n');

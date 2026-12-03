@@ -53,6 +53,7 @@ fi
 if [ "$legacy_apply" = false ]; then
   "${node[@]}" "$root/tools/github/audit-rulesets.mjs" "$policy_file" "$inventory_file" "$audit_output"
 fi
+"${node[@]}" "$root/tools/github/audit-pypi.mjs" "$policy_file" "$inventory_file" "$audit_output"
 cat "$audit_output"
 if [ -n "$result_file" ]; then
   "${node[@]}" tools/github/audit-junit.mjs "$policy_file" "$audit_output" "$result_file" "$manual_evidence_file"

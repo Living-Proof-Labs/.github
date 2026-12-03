@@ -34,6 +34,9 @@ function fixture(names = canonical.repositories) {
       const [, name, suffix] = match, state = states[name]; assert.ok(state);
       if (f.failRead?.(name, suffix)) throw new GitHubApiError(403, 'denied', 'GET', resource);
       if (suffix === '') return structuredClone(state.repo);
+      if (suffix.startsWith('/environments?')) return {total_count:1,environments:[{id:1,name:'pypi'}]};
+      if (suffix === '/environments/pypi') return {id:1,name:'pypi',protection_rules:[],can_admins_bypass:true,deployment_branch_policy:{protected_branches:false,custom_branch_policies:true}};
+      if (suffix.startsWith('/environments/pypi/deployment-branch-policies?')) return {total_count:1,branch_policies:[{id:1,name:'main',type:'branch'}]};
       if (suffix === '/pages') {
         if (state.pages === null) throw new GitHubApiError(404, 'missing', 'GET', resource);
         return structuredClone(state.pages);
@@ -68,6 +71,7 @@ function fixture(names = canonical.repositories) {
       return { data: { updateRepository: { repository: states[name].sponsorship } } };
     }
   };
+  f.environmentReader = f.api;
   f.preview = () => runInventory({ ...f, dryRun: true });
   f.apply = expectedPlan => runInventory({ ...f, dryRun: false, expectedPlan: expectedPlan ? JSON.parse(JSON.stringify(expectedPlan)) : undefined });
   return f;
@@ -312,7 +316,7 @@ test('a final Pages audit detects drift after an earlier successful readback', a
   assert.equal(report.failures, 1); assert.match(JSON.stringify(report.repositories[0].failures), /drift remains/);
 });
 test('saved migration fixture retains unchanged policy fields outside enrollment', () => {
-  const { required_checks_by_repository, merge_queue_by_repository, discussions_enabled_exceptions, ...unchanged } = JSON.parse(readFileSync(new URL('../../config/github/repository-policy.json', import.meta.url)));
+  const { required_checks_by_repository, merge_queue_by_repository, discussions_enabled_exceptions, pypi_environments, ...unchanged } = JSON.parse(readFileSync(new URL('../../config/github/repository-policy.json', import.meta.url)));
   assert.deepEqual(unchanged, policy);
 });
 

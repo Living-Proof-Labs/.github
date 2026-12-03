@@ -354,3 +354,80 @@ full-inventory bound preview and review every proposed action before any apply.
 `repository-administration` is restricted to `main` and has no required reviewers.
 Neither an artifact nor a green collection run
 authorizes settings changes. Do not reuse superseded previews.
+
+## Python publication environments
+
+The checked-in `pypi_environments` subset in
+`config/github/repository-policy.json` declares the active distributable Python
+package repositories from the canonical inventory. It includes repositories
+already configured manually. This policy manages only the GitHub deployment
+environment named `pypi`: selected deployment branches, exactly the `main`
+**branch**, and no tag policies (including a tag named `main`). It does not
+register a PyPI project, configure a trusted publisher, publish a package, or
+change a release workflow.
+
+Use the existing protected settings preview/apply/readback workflow and
+`task github:settings:reconcile -- --dry-run --plan-output artifacts/settings-plan.json`.
+Preview makes no writes even with an Administration-write token. Application
+requires the saved source/policy/inventory-bound plan, a fresh matching snapshot,
+and the existing explicitly selected protected-main apply operation. This change
+does not auto-apply the declaration. `task github:settings:check` and its JUnit
+variant include an individual `environment.pypi` result for every enrolled repo;
+missing or wrong policy is drift, and denied/incomplete evidence is unverified.
+
+Environment reads use a separate anonymous HTTPS transport against GitHub's
+public API after verifying active public repository identity and default branch
+`main`. Redirects are refused and pagination is bounded and complete. A denied,
+missing endpoint, private repository, rate limit or unavailable response is never
+interpreted as an absent environment. Only a successful complete environment list
+can establish absence. This avoids adding Actions-read permission to the Settings
+App; environment and branch-policy writes reuse its existing Administration-write
+permission, as documented by GitHub for [environments](https://docs.github.com/en/rest/deployments/environments) and [deployment branch policies](https://docs.github.com/en/rest/deployments/branch-policies). No App manifest, permission, credential or secret changes are needed.
+
+Creation selects restrictive custom branch policies before adding `main`.
+Reconciliation deletes extra branch/tag policies before adding a missing `main`,
+then verifies exact selection and typed branch policy after each write. Repeated
+application is a no-op. Other environments and secrets are never addressed.
+Existing environments are never PUT or recreated: wait timers, reviewers,
+self-review, bypass settings and other protections are untouched. A wrong selection
+mode is reported as drift but blocks application because reconstructing the whole
+environment cannot prove preservation of every non-managed protection. Resolve it
+through an explicitly reviewed owner correction and a fresh preview. Partial
+failure stops this environment's writes without automatic retries or rollback.
+
+Use the existing settings concurrency lock and avoid concurrent manual edits.
+GitHub's environment API has no atomic compare-and-create/update precondition;
+fresh read-before-write and readback detect observed changes but cannot eliminate
+a concurrent writer between requests. No real settings application is part of
+this development verification.
+
+Enrollment evidence was checked against the public package manifests at these
+source commits. Capability Verifier builds and tests its installable wheel via
+`.github/scripts/check_wheel_install.py` using setuptools package discovery;
+it is not inferred from a docs-only dependency file.
+
+| Repository | Manifest | Source commit |
+| --- | --- | --- |
+| capability-verifier | `pyproject.toml` | [1cffd05](https://github.com/Living-Proof-Labs/capability-verifier/blob/1cffd05b79b7ab1d0561aebf74109bcea626ea16/pyproject.toml) |
+| livingproof | `pyproject.toml` | [bf21d0d](https://github.com/Living-Proof-Labs/livingproof/blob/bf21d0db95f099383738fd151dfc6ddac5c97760/pyproject.toml) |
+| livingproof-booster-t1 | `pyproject.toml` | [31901f3](https://github.com/Living-Proof-Labs/livingproof-booster-t1/blob/31901f39ca3628a5f237473ac383335ec724654e/pyproject.toml) |
+| livingproof-capability-report | `pyproject.toml` | [ff27802](https://github.com/Living-Proof-Labs/livingproof-capability-report/blob/ff278022ec5989ae22cfce17b88534a4d45bad94/pyproject.toml) |
+| livingproof-common | `pyproject.toml` | [4ee7bf0](https://github.com/Living-Proof-Labs/livingproof-common/blob/4ee7bf099698bb5f8f5f0d6e0d0d020c1d7927c0/pyproject.toml) |
+| livingproof-evaluator | `pyproject.toml` | [1419275](https://github.com/Living-Proof-Labs/livingproof-evaluator/blob/1419275ff3c9d2dd12b30d7277b3f91cd8426803/pyproject.toml) |
+| livingproof-evaluator-health | `pyproject.toml` | [a03164f](https://github.com/Living-Proof-Labs/livingproof-evaluator-health/blob/a03164f865e5e170c925dbd2c4c82d7e57536d45/pyproject.toml) |
+| livingproof-evaluator-run | `pyproject.toml` | [bde2cf3](https://github.com/Living-Proof-Labs/livingproof-evaluator-run/blob/bde2cf386125fe2c6ee0d4097d66ccd0374f8b31/pyproject.toml) |
+| livingproof-evaluator-scenario | `pyproject.toml` | [29b5707](https://github.com/Living-Proof-Labs/livingproof-evaluator-scenario/blob/29b57075c417b4fcda893442b7596308083778a7/pyproject.toml) |
+| livingproof-health | `pyproject.toml` | [43a3302](https://github.com/Living-Proof-Labs/livingproof-health/blob/43a33022b0370a8bc0ffb27ae62b9088ec8eca02/pyproject.toml) |
+| livingproof-sim-gazebo | `pyproject.toml` | [660e20c](https://github.com/Living-Proof-Labs/livingproof-sim-gazebo/blob/660e20c38cffc6be79b58fee08d5da7cd04181fb/pyproject.toml) |
+| livingproof-sim-mujoco | `pyproject.toml` | [8015fe4](https://github.com/Living-Proof-Labs/livingproof-sim-mujoco/blob/8015fe4f9ff56bea69e32a4cfaaa4f363b71c654/pyproject.toml) |
+| livingproof-unitree-g1 | `pyproject.toml` | [b018ac0](https://github.com/Living-Proof-Labs/livingproof-unitree-g1/blob/b018ac0d8d48a8db1091964b230baef111d9e800/pyproject.toml) |
+| livingproof-unitree-go1 | `pyproject.toml` | [85723a9](https://github.com/Living-Proof-Labs/livingproof-unitree-go1/blob/85723a949aae3b7d4186f147e94e9421075a0f62/pyproject.toml) |
+| robot-capability-specs | `python/pyproject.toml` | [c4aa18f](https://github.com/Living-Proof-Labs/robot-capability-specs/blob/c4aa18f561c7b1f4ee4c325ebf0b0ebc6987fa4a/python/pyproject.toml) |
+
+Worlds and the organization manual publisher use `tool.uv.package = false` for
+non-package tooling. Verification Reports Action's build target contains only
+internal mock evaluator fixtures at version 0.0.0, also with `package = false`;
+it is not an operator Python distribution. The remaining inventoried repositories
+(`.github`, Collaboration Guidelines and Website) have no distributable Python
+manifest in the inspected trees. They are deliberately excluded. Revisit this
+explicit subset in a reviewed policy change when product packaging changes.

@@ -20,6 +20,10 @@ export function response(resource, { method = 'GET', body, mode = process.env.SE
   const [, name, suffix] = match;
   const repo = { id: observedInventory.repositories.indexOf(name) + 1, full_name: `${observedInventory.owner}/${name}`, archived: false, disabled: false, visibility: 'public', default_branch: 'main', has_pages: true, ...repositoryDefaults(observedPolicy, name) };
   if (!suffix) return { ...repo, ...(mode === 'drift' ? { has_wiki: true, has_projects: true } : {}) };
+  const environment = { id: 1, name: 'pypi', protection_rules: [], can_admins_bypass: true, deployment_branch_policy: {protected_branches:false,custom_branch_policies:true} };
+  if (suffix === '/environments') return {total_count:1,environments:[environment]};
+  if (suffix === '/environments/pypi') return environment;
+  if (suffix === '/environments/pypi/deployment-branch-policies') return {total_count:1,branch_policies:[{id:1,name:'main',type:'branch'}]};
   if (suffix === '/immutable-releases') return { enabled: mode !== 'drift' };
   if (suffix === '/pages') return { build_type: mode === 'drift' ? 'legacy' : 'workflow', https_enforced: mode !== 'drift', cname: null, source: null };
   if (suffix === '/rulesets') return mode === 'drift' ? [] : [{ id: 1, name: policy.main_ruleset.name, source_type: 'Repository', source: repo.full_name }];
