@@ -18,6 +18,7 @@ export function classify(text) {
     httpsDrift,
     httpsUnverified,
     enforced: summary ? Number(summary[1]) - pagesNotEnforced + httpsDrift : undefined,
+    pypiUnknown: lines.filter(line => line === '  environment.pypi: unknown').length,
     rulesetUnknown: lines.filter(line => line === '  main ruleset: unknown').length,
     immutableUnknown: lines.some((line) => line.startsWith('  immutable releases: unknown'))
   };
@@ -31,6 +32,7 @@ function incompleteMessage(state) {
   if (state.httpsUnverified) {
     details.push(`${state.httpsUnverified} pages.https_enforced value(s) unknown, not counted as drift`);
   }
+  if (state.pypiUnknown) details.push(`${state.pypiUnknown} pypi environment(s) unverified`);
   if (state.rulesetUnknown) details.push(`${state.rulesetUnknown} main ruleset(s) unverified`);
   if (state.immutableUnknown) details.push('immutable release state unknown');
   return `Audit status: incomplete (${details.join('; ')}).`;
@@ -44,7 +46,7 @@ export function decide(text, failOnDrift) {
   const note = state.pagesNotEnforced
     ? `; ${state.pagesNotEnforced} Pages state(s) unreadable, not counted as drift`
     : '';
-  if (state.immutableUnknown || state.rulesetUnknown > 0 || state.httpsUnverified > 0 || state.pagesNotEnforced > 0) {
+  if (state.pypiUnknown > 0 || state.immutableUnknown || state.rulesetUnknown > 0 || state.httpsUnverified > 0 || state.pagesNotEnforced > 0) {
     return { status: failOnDrift ? 3 : 0, message: incompleteMessage(state) };
   }
   if (state.enforced > 0) {

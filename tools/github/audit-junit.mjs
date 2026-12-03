@@ -24,6 +24,8 @@ for (const line of lines) {
   if (line.startsWith('Living-Proof-Labs/')) {
     repository = line.trim();
     entries.set(repository, { differences: new Map(), immutable: 'unknown', ruleset: 'unknown', pages: 'unknown', https: undefined });
+  } else if (repository && line.startsWith('  environment.pypi: ')) {
+    entries.get(repository).pypi = line.trim().slice('environment.pypi: '.length);
   } else if (repository && line.startsWith('  pages.https_enforced: ')) {
     entries.get(repository).https = line.trim().slice('pages.https_enforced: '.length);
   } else if (repository && line.startsWith('  pages: ')) {
@@ -51,6 +53,12 @@ for (const [repo, state] of entries) {
     if (actual === undefined) cases.push(`<testcase name="${escape(name)}"/>`);
     else if (actual === 'undefined') cases.push(`<testcase name="${escape(name)}"><error message="administration field unavailable">expected ${escape(JSON.stringify(expected))}</error></testcase>`);
     else cases.push(`<testcase name="${escape(name)}"><failure message="setting drift">actual ${escape(actual)}; expected ${escape(JSON.stringify(expected))}</failure></testcase>`);
+  }
+  if (policy.pypi_environments?.includes(repo.split('/')[1])) {
+    const name = escape(`${repo} :: environment.pypi`);
+    cases.push(state.pypi === 'matches' ? `<testcase name="${name}"/>` : state.pypi === 'drift'
+      ? `<testcase name="${name}"><failure message="pypi must allow only branch main, no tags"/></testcase>`
+      : `<testcase name="${name}"><error message="pypi environment unverified"/></testcase>`);
   }
   const immutable = `${repo} :: immutable releases`;
   cases.push(state.immutable === 'enabled' ? `<testcase name="${escape(immutable)}"/>` : `<testcase name="${escape(immutable)}"><error message="unverified immutable-release state">${escape(state.immutable)}</error></testcase>`);

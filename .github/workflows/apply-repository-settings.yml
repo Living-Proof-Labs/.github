@@ -4,8 +4,18 @@ name: Apply repository settings
 on:
   workflow_dispatch:
     inputs:
+      scope:
+        description: Select the reviewed policy scope; pypi never writes unrelated settings.
+        type: choice
+        options: [pypi, all]
+        default: pypi
+        required: true
+      approved_pypi_digest:
+        description: SHA-256 from the prior protected-main pypi read-only preview (required for pypi apply).
+        type: string
+        required: false
       apply:
-        description: Apply this run's full-inventory preview (review unresolved results). Preview and apply both start from main; the environment has no required reviewers.
+        description: Apply this run's selected-scope preview (review unresolved results). Preview and apply both start from main; the environment has no required reviewers.
         required: true
         default: false
         type: boolean
@@ -24,6 +34,16 @@ jobs:
     runs-on: ubuntu-latest
     environment: repository-administration
     steps:
+      - name: Validate prior PyPI preview authorization
+        if: inputs.apply && inputs.scope == 'pypi'
+        shell: bash
+        env:
+          APPROVED_PYPI_DIGEST: ${{ inputs.approved_pypi_digest }}
+        run: |
+          if [[ ! "$APPROVED_PYPI_DIGEST" =~ ^[a-f0-9]{64}$ ]]; then
+            echo 'Run a read-only protected-main pypi preview first, then supply its SHA-256.' >&2
+            exit 64
+          fi
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: ${{ github.sha }}
@@ -50,8 +70,11 @@ jobs:
         run: |
           set -o pipefail
           mkdir -p artifacts
-          task github:settings:reconcile -- --dry-run --plan-output artifacts/settings-plan.json --summary-output artifacts/preview.md --report-output artifacts/preview.json --junit artifacts/settings-preview.xml | tee artifacts/preview.txt
+          scope=(); if [ "$POLICY_SCOPE" = pypi ]; then scope=(--pypi-only); elif [ "$POLICY_SCOPE" != all ]; then exit 64; fi
+          task github:settings:reconcile -- "${scope[@]}" --dry-run --plan-output artifacts/settings-plan.json --summary-output artifacts/preview.md --report-output artifacts/preview.json --junit artifacts/settings-preview.xml | tee artifacts/preview.txt
         env:
+          APPROVED_PYPI_DIGEST: ${{ inputs.approved_pypi_digest }}
+          POLICY_SCOPE: ${{ inputs.scope }}
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
       - name: Record preview result and require a complete plan
         if: always()
@@ -102,14 +125,12 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          task github:settings:reconcile -- --apply --expected-plan artifacts/preview/settings-plan.json --summary-output artifacts/apply.md --report-output artifacts/apply.json --junit artifacts/settings-apply.xml | tee artifacts/apply.txt
+          scope=(); if [ "$POLICY_SCOPE" = pypi ]; then scope=(--pypi-only); elif [ "$POLICY_SCOPE" != all ]; then exit 64; fi
+          if [ "$POLICY_SCOPE" = pypi ]; then scope+=(--approved-digest "$APPROVED_PYPI_DIGEST"); fi
+          task github:settings:reconcile -- "${scope[@]}" --apply --expected-plan artifacts/preview/settings-plan.json --summary-output artifacts/apply.md --report-output artifacts/apply.json --junit artifacts/settings-apply.xml | tee artifacts/apply.txt
         env:
-          GH_TOKEN: ${{ steps.app-token.outputs.token }}
-      - name: Strictly verify every registered repository
-        if: always()
-        run: |
-          task github:settings:reconcile -- --dry-run --fail-on-drift --summary-output artifacts/readback.md --report-output artifacts/readback.json --junit artifacts/readback.xml
-        env:
+          APPROVED_PYPI_DIGEST: ${{ inputs.approved_pypi_digest }}
+          POLICY_SCOPE: ${{ inputs.scope }}
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
       - name: Publish complete outcome summary
         if: always()
@@ -121,6 +142,48 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: repository-settings-apply-results
+          path: artifacts/
+          retention-days: 14
+          if-no-files-found: error
+  readback:
+    name: Read back reviewed settings scope
+    needs: apply
+    if: always() && github.ref == 'refs/heads/main' && inputs.apply
+    runs-on: ubuntu-latest
+    environment: repository-administration
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24.22.3'
+      - uses: go-task/setup-task@a00fbb05ce67b35648be3c78cbc9fd85354c757e # v2.2.0
+        with:
+          version: '3.54.0'
+      - uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        id: app-token
+        with:
+          client-id: ${{ vars.REPO_ADMIN_APP_CLIENT_ID }}
+          private-key: ${{ secrets.REPO_ADMIN_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          permission-administration: write
+          permission-pages: read
+      - run: task setup
+      - name: Strictly verify every registered repository
+        if: always()
+        run: |
+          scope=(); if [ "$POLICY_SCOPE" = pypi ]; then scope=(--pypi-only); elif [ "$POLICY_SCOPE" != all ]; then exit 64; fi
+          task github:settings:reconcile -- "${scope[@]}" --dry-run --fail-on-drift --summary-output artifacts/readback.md --report-output artifacts/readback.json --junit artifacts/readback.xml
+        env:
+          APPROVED_PYPI_DIGEST: ${{ inputs.approved_pypi_digest }}
+          POLICY_SCOPE: ${{ inputs.scope }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: repository-settings-readback
           path: artifacts/
           retention-days: 14
           if-no-files-found: error

@@ -6,9 +6,10 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { runInventory } from '../../tools/github/reconcile-inventory.mjs';
+import { runInventory as runInventoryActual } from '../../tools/github/reconcile-inventory.mjs';
 import { readPolicyFile } from '../../tools/github/apply-repo-policy.mjs';
 import { policy, inventory, fixtureApi } from './local-settings-transport.mjs';
+const runInventory = args => runInventoryActual({ ...args, environmentReader: fixtureApi('compliant') });
 const root = path.resolve(import.meta.dirname, '../..');
 const baselinePolicy = JSON.parse(readFileSync(new URL('./fixtures/reconciliation-policy.json', import.meta.url)));
 const baseline = JSON.parse(readFileSync(new URL('./fixtures/settings-migration-plans.json', import.meta.url)));
@@ -24,7 +25,7 @@ for (const mode of ['compliant', 'drift']) test(`local policy preserves old comp
   const digest = createHash('sha256').update(JSON.stringify(report.plan.repositories)).digest('hex');
   assert.equal(digest, baseline[mode].repositories_sha256);
   assert.equal(report.plan.repositories.length, baseline[mode].repository_count);
-  const { required_checks_by_repository, merge_queue_by_repository, discussions_enabled_exceptions, ...unchanged } = readPolicyFile();
+  const { required_checks_by_repository, merge_queue_by_repository, discussions_enabled_exceptions, pypi_environments, ...unchanged } = readPolicyFile();
   assert.deepEqual(unchanged, baselinePolicy);
 });
 test('documented audit and preview CLIs use only local settings sources and mocked GitHub reads', t => {
@@ -51,7 +52,7 @@ test('documented audit and preview CLIs use only local settings sources and mock
 
 describe('Selected required-check enrollment', () => {
   test('exact desired context, producer and enforcement; no other policy changed', () => {
-    const { required_checks_by_repository, merge_queue_by_repository, discussions_enabled_exceptions, ...rest } = readPolicyFile();
+    const { required_checks_by_repository, merge_queue_by_repository, discussions_enabled_exceptions, pypi_environments, ...rest } = readPolicyFile();
     assert.deepEqual(rest, baselinePolicy);
     assert.deepEqual(required_checks_by_repository, { '.github': {
       required_status_checks: [{ context: 'Repository verification gate', integration_id: 15368 }],
