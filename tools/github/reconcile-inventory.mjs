@@ -140,6 +140,10 @@ function writablePlan(entry) {
   const value = structuredClone(entry);
   delete value.ruleset;
   delete value.rulesetError;
+  // Generic mode observes PyPI only; changes or unavailable quota must not
+  // invalidate independently reviewed non-PyPI writes.
+  delete value.pypi;
+  delete value.pypiError;
   return value;
 }
 
@@ -150,7 +154,11 @@ export async function runInventory({ api, inventory, policy, revision, dryRun, e
   if (!dryRun && (!expectedPlan || !equal(Object.fromEntries(Object.keys(binding).map(key => [key, expectedPlan[key]])), binding) || !equal(expectedPlan.repositories?.map(r => r.name), inventory.repositories))) throw new Error('Saved plan source, policy or complete inventory changed; no writes.');
   if (pypiOnly) return runPypiOnly({ api, inventory, policy, binding, dryRun, expectedPlan, environmentReader, approvedDigest });
   const enrolled = policy.pypi_environments ?? [];
-  if (enrolled.length) await environmentReader.requireBudget(dryRun ? 2 * enrolled.length + 4 : pypiReadBudget(enrolled.map(name => expectedPlan.repositories.find(r => r.name === name)?.pypi)));
+  let pypiReadError;
+  if (enrolled.length) {
+    try { await environmentReader.requireBudget(2 * enrolled.length + 4); }
+    catch (error) { pypiReadError = error.message; }
+  }
   const plan = { ...binding, repositories: [] };
   const results = [];
   for (const name of inventory.repositories) {
@@ -168,7 +176,10 @@ export async function runInventory({ api, inventory, policy, revision, dryRun, e
     try { entry.ruleset = await rulesetPlan(api, inventory, name, policy); }
     catch (error) { entry.rulesetError = error.message; }
     if (managesPypi(policy, name)) {
-      try { entry.pypi = await pypiPlan(environmentReader, inventory, name, entry.before?.repository); }
+      try {
+        if (pypiReadError) throw new Error(pypiReadError);
+        entry.pypi = await pypiPlan(environmentReader, inventory, name, entry.before?.repository);
+      }
       catch (error) { entry.pypiError = error.message; }
     }
     result.pypi = entry.pypi ?? (entry.pypiError ? { error: entry.pypiError } : undefined);
@@ -178,6 +189,7 @@ export async function runInventory({ api, inventory, policy, revision, dryRun, e
     if (entry.ruleset?.write) result.changes.push({ setting: 'main_ruleset', current: entry.ruleset.before, desired: entry.ruleset.write.body });
     result.pages = entry.pages ?? { error: entry.pagesError };
     result.failures.push(...(entry.settings?.failures ?? []));
+    if (!dryRun && entry.pypi?.change) result.failures.push({ setting: 'environment.pypi', message: 'PyPI drift is report-only in all mode; use --pypi-only with --approved-digest from a prior approved preview.' });
     if (entry.pypi?.blocked) result.failures.push({ setting: 'environment.pypi', message: entry.pypi.blocked });
     for (const key of ['settingsError', 'pagesError', 'rulesetError', 'pypiError']) if (entry[key]) result.failures.push({ setting: key, message: entry[key] });
     if (!dryRun && !equal(writablePlan(entry), writablePlan(expectedPlan.repositories.find(r => r.name === name)))) {
@@ -186,10 +198,6 @@ export async function runInventory({ api, inventory, policy, revision, dryRun, e
       continue;
     }
     if (!dryRun) {
-      if (entry.pypi) {
-        try { result.after.pypi = await applyPypi(api, environmentReader, inventory, name, entry.pypi, policy, entry.before?.repository, entry.pypi); }
-        catch (error) { result.failures.push({ setting: 'environment.pypi', message: error.message }); }
-      }
       let current = structuredClone(entry.before);
       try {
         for (const write of entry.settings?.writes ?? []) {

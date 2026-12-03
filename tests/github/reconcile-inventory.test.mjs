@@ -590,3 +590,35 @@ test('reviewed Discussions plan enables root only, reads back and repeats withou
   await f.apply((await f.preview()).plan);
   assert.equal(f.writes.length, 2);
 });
+
+describe('Generic inventory keeps PyPI report-only', () => {
+  for (const unavailable of [false, true]) test(`15 repositories, 8 missing environments; unrelated writes survive (quota unavailable=${unavailable})`, async () => {
+    const names = Array.from({length:15}, (_,i)=>`package-${i}`);
+    const f = fixture(names);
+    f.policy.pypi_environments = names;
+    for (const name of names) f.states[name].repo.has_wiki = true;
+    let reads = 0, denyBudget = false;
+    f.environmentReader = {
+      async requireBudget(required) { assert.equal(required,34); if (denyBudget) throw new Error('public quota unavailable'); },
+      async get(resource) {
+        reads++;
+        const name = resource.split('/')[3], i = names.indexOf(name);
+        assert.ok(i>=0);
+        if (resource.includes('/deployment-branch-policies?')) return {total_count:1,branch_policies:[{id:1,name:'main',type:'branch'}]};
+        if (resource.includes('/environments?')) return {total_count:i<7?1:0,environments:i<7?[{id:1,name:'pypi',protection_rules:[],deployment_branch_policy:{protected_branches:false,custom_branch_policies:true}}]:[]};
+        throw new Error(`Unexpected public read: ${resource}`);
+      }
+    };
+    const preview = await f.preview();
+    assert.equal(preview.failures,0); assert.equal(reads,22); assert.equal(f.writes.length,0);
+    assert.equal(preview.repositories.filter(r=>r.pypi.change).length,8);
+    reads=0; denyBudget=unavailable;
+    const applied = await f.apply(preview.plan);
+    assert.equal(f.writes.length,15);
+    assert.ok(f.writes.every(w=>w.method==='PATCH' && !w.resource.includes('/environments') && w.body.has_wiki===false));
+    assert.equal(reads,unavailable?0:22);
+    assert.equal(applied.failures,unavailable?15:8);
+    assert.ok(applied.repositories.every(r=>!r.failures.some(e=>e.setting==='plan')));
+    for(const r of applied.repositories.filter(r=>r.failures.length)) assert.match(JSON.stringify(r.failures),unavailable?/quota unavailable/:/report-only/);
+  });
+});
