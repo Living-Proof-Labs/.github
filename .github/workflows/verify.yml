@@ -82,10 +82,12 @@ jobs:
         with:
           version: '3.54.0'
       - run: task setup
+      # Reuse this required PR report as the read-only PyPI plan; no second discovery.
       - id: repository_settings
         run: task github:settings:junit
         env:
           GH_TOKEN: ${{ github.token }}
+          REQUIRE_PYPI_PREVIEW: 'true'
       - if: always()
         uses: dorny/test-reporter@dc3a92680fcc15842eef52e8c4606ea7ce6bd3f3 # v2.1.1
         with:

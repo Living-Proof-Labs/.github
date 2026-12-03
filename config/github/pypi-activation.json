@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "operations": ["create-restrictive", "add-main-to-restrictive-empty"],
+  "repositories": [
+    "livingproof-evaluator-health",
+    "livingproof-evaluator-run",
+    "livingproof-evaluator-scenario",
+    "livingproof-unitree-g1",
+    "livingproof-unitree-go1",
+    "robot-capability-specs"
+  ]
+}
