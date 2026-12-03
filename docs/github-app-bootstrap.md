@@ -189,9 +189,9 @@ The request budget is unchanged: four extra public GETs for the entire batch,
 reserved before any mutation. Delays add at most 130 seconds across the batch (two separate writes may
 each consume their first 65-second wait);
 each GET still has a 30-second timeout (at most 250 seconds for an individual
-write's three two-GET observations). Exhaustion requires a new protected preview
-and digest; it never automatically reapplies a mutation. Keep the independent
-complete final readback phase. Existing App grants are unchanged; authenticated
+write's three two-GET observations). Exhaustion requires a fresh protected reconciliation; it never automatically
+reapplies a mutation. The main scoped controller retains verified observations
+as the final per-repository receipt; a separate full audit remains available. Existing App grants are unchanged; authenticated
 environment/policy reads require Actions read, which this App does not have.
 No anonymous quota cycling, credential substitution or parallel manual writer
 is supported.

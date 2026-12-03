@@ -56,7 +56,7 @@ for (const [repo, state] of entries) {
   }
   if (policy.pypi_environments?.includes(repo.split('/')[1])) {
     const name = escape(`${repo} :: environment.pypi`);
-    cases.push(state.pypi === 'matches' ? `<testcase name="${name}"/>` : state.pypi === 'drift'
+    cases.push(state.pypi === 'deferred' ? `<testcase name="${name}"><skipped message="Outside exact activation; independent audit remains required"/></testcase>` : state.pypi === 'matches' ? `<testcase name="${name}"/>` : state.pypi === 'drift'
       ? `<testcase name="${name}"><failure message="pypi must allow only branch main, no tags"/></testcase>`
       : `<testcase name="${name}"><error message="pypi environment unverified"/></testcase>`);
   }

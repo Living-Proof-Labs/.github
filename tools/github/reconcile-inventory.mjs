@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // SPDX-License-Identifier: Apache-2.0
+import { sourceMode, readGitSource } from './pypi-policy-change.mjs';
 import { validatePypi, pypiReadbacks, pypiReadBudget, managesPypi, pypiPlan, applyPypi, publicEnvironmentReader } from './pypi-environment.mjs';
 import { repositoryDefaults, validateDiscussionExceptions } from './repository-defaults.mjs';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
@@ -19,6 +20,8 @@ import { redactSecrets } from './redact-secrets.mjs';
 export const help = `Usage: task github:settings:reconcile -- --dry-run --plan-output artifacts/settings-plan.json
        task github:settings:reconcile -- --apply --expected-plan artifacts/settings-plan.json
 
+Protected reconcile-pypi.yml uses --pypi-only --apply --reconcile-main for one live plan,
+without a prior receipt. Other apply modes retain saved-plan authorization.
 Use --pypi-only for the authorized Python environment rollout: it cannot write
 unrelated repository settings. The saved plan binds this scope. PyPI-only apply
 requires --approved-digest SHA256 from a prior protected-main read-only preview. Otherwise
@@ -41,7 +44,7 @@ from the environment. --report-output FILE, --summary-output FILE and --junit FI
 --fail-on-drift makes a preview fail on changes as well as unresolved state.
 `;
 const digest = value => createHash('sha256').update(JSON.stringify(value)).digest('hex');
-const implementationDigest = () => digest(['pypi-environment.mjs', 'repository-defaults.mjs', 'reconcile-inventory.mjs', 'reconcile-ruleset.mjs', 'required-checks.mjs', 'apply-repo-policy.mjs', 'setup-pages.mjs', 'pages-https.mjs', 'verify-inventory.mjs', 'redact-secrets.mjs'].map(file => readFileSync(new URL(file, import.meta.url), 'utf8')));
+const implementationDigest = () => digest(['pypi-policy-change.mjs', 'pypi-environment.mjs', 'repository-defaults.mjs', 'reconcile-inventory.mjs', 'reconcile-ruleset.mjs', 'required-checks.mjs', 'apply-repo-policy.mjs', 'setup-pages.mjs', 'pages-https.mjs', 'verify-inventory.mjs', 'redact-secrets.mjs'].map(file => readFileSync(new URL(file, import.meta.url), 'utf8')));
 const fields = new Set(['has_wiki', 'has_issues', 'has_discussions', 'has_projects', 'pull_request_creation_policy', 'allow_merge_commit', 'allow_squash_merge', 'allow_rebase_merge', 'merge_commit_title', 'merge_commit_message', 'allow_update_branch', 'allow_auto_merge', 'delete_branch_on_merge']);
 
 export function validateConfiguration(inventory, policy) {
@@ -147,12 +150,13 @@ function writablePlan(entry) {
   return value;
 }
 
-export async function runInventory({ api, inventory, policy, revision, dryRun, expectedPlan, wait = sleep, environmentReader = publicEnvironmentReader(), pypiOnly = false, approvedDigest }) {
+export async function runInventory({ api, inventory, policy, revision, dryRun, expectedPlan, wait = sleep, environmentReader = publicEnvironmentReader(), pypiOnly = false, approvedDigest, reconcileMain = false, sourceContext, sourceApi = api, readSource = readGitSource }) {
   validateConfiguration(inventory, policy);
   if (typeof dryRun !== 'boolean' || typeof revision !== 'string' || !/^[a-f0-9]{40}$/.test(revision)) throw new Error('Boolean mode and exact source revision required.');
   const binding = { schema_version: 1, mode: pypiOnly ? 'pypi-only' : 'inventory', revision, implementation: implementationDigest(), inventory: digest(inventory), policy: digest(policy), owner: inventory.owner };
-  if (!dryRun && (!expectedPlan || !equal(Object.fromEntries(Object.keys(binding).map(key => [key, expectedPlan[key]])), binding) || !equal(expectedPlan.repositories?.map(r => r.name), inventory.repositories))) throw new Error('Saved plan source, policy or complete inventory changed; no writes.');
-  if (pypiOnly) return runPypiOnly({ api, inventory, policy, binding, dryRun, expectedPlan, environmentReader, approvedDigest, wait });
+  if (reconcileMain && (!pypiOnly || dryRun || expectedPlan || approvedDigest)) throw new Error('Main reconciliation requires only explicit pypi apply scope.');
+  if (!dryRun && !reconcileMain && (!expectedPlan || !equal(Object.fromEntries(Object.keys(binding).map(key => [key, expectedPlan[key]])), binding) || !equal(expectedPlan.repositories?.map(r => r.name), inventory.repositories))) throw new Error('Saved plan source, policy or complete inventory changed; no writes.');
+  if (pypiOnly) return runPypiOnly({ api, inventory, policy, binding, dryRun, expectedPlan, environmentReader, approvedDigest, wait, reconcileMain, sourceContext, sourceApi, readSource });
   const enrolled = policy.pypi_environments ?? [];
   let pypiReadError;
   if (enrolled.length) {
@@ -252,11 +256,32 @@ export function pypiPreviewDigest(plan) {
     repositories:plan.repositories.map(e => ({ name:e.name, identity:e.identity, ...(e.pypi ? { observed:e.pypi.before, desired:e.pypi.desired, action:e.pypi.blocked ? 'blocked' : !e.pypi.change ? 'noop' : e.pypi.before ? 'add-main' : 'create-and-add-main' } : {}) })) }));
 }
 
+export async function verifyMainSource(api, revision, context) {
+  if (context?.repository !== 'Living-Proof-Labs/.github' || context.ref !== 'refs/heads/main' ||
+      context.sha !== revision || context.protected !== 'true' ||
+      !['push', 'workflow_dispatch'].includes(context.event) ||
+      context.workflow !== `Living-Proof-Labs/.github/.github/workflows/${context.event === 'push' ? 'verify' : 'reconcile-pypi'}.yml@refs/heads/main`)
+    throw new Error('Exact protected main workflow identity required; no writes.');
+  const branch = await api.get('/repos/Living-Proof-Labs/.github/branches/main');
+  if (branch.protected !== true || branch.commit?.sha !== revision)
+    throw new Error('Protected main moved or protection unavailable; no writes.');
+}
+
 // Explicit rollout scope: no Pages, ruleset, general repository or secret writes.
-async function runPypiOnly({ api, inventory, policy, binding, dryRun, expectedPlan, environmentReader, approvedDigest, wait }) {
-  if (!dryRun && !/^[a-f0-9]{64}$/.test(approvedDigest ?? "")) throw new Error("pypi-only apply requires the SHA-256 from a prior protected-main read-only preview; no writes.");
-  const names = policy.pypi_environments ?? [];
-  const required = dryRun ? 2 * names.length + 4 : pypiReadBudget(names.map(name => expectedPlan.repositories.find(r => r.name === name)?.pypi));
+async function runPypiOnly({ api, inventory, policy, binding, dryRun, expectedPlan, environmentReader, approvedDigest, wait, reconcileMain, sourceContext, sourceApi, readSource }) {
+  if (!dryRun && !reconcileMain && !/^[a-f0-9]{64}$/.test(approvedDigest ?? "")) throw new Error("pypi-only apply requires the SHA-256 from a prior protected-main read-only preview; no writes.");
+  let names = policy.pypi_environments ?? [];
+  let activation;
+  if (reconcileMain) {
+    if (!sourceContext?.selection || !['activation','policy-diff','manual-repair'].includes(sourceContext.selection.mode)) throw new Error('Explicit reconciliation selection required; no writes.');
+    const committed = readSource(binding.revision);
+    if (!equal(committed.policy,policy) || !equal(committed.inventory,inventory)) throw new Error('Policy/inventory differ from exact committed source; no writes.');
+    const expectedSelection = sourceMode(sourceContext,readSource);
+    if (!equal(sourceContext.selection,expectedSelection)) throw new Error('Selection differs from committed marker or source event; no writes.');
+    if (expectedSelection.mode === 'activation') { activation=expectedSelection.entries; names=activation.map(e=>e.name); }
+  }
+  if (reconcileMain) await verifyMainSource(sourceApi, binding.revision, sourceContext);
+  const required = dryRun || reconcileMain ? 2 * names.length + 4 : pypiReadBudget(names.map(name => expectedPlan.repositories.find(r => r.name === name)?.pypi));
   const rateBudget = await environmentReader.requireBudget(required); // before any write or partial apply
   const plan = { ...binding, repositories: [] }, results = [], identities = new Map();
   for (const name of inventory.repositories) {
@@ -265,18 +290,20 @@ async function runPypiOnly({ api, inventory, policy, binding, dryRun, expectedPl
     if (!names.includes(name)) continue;
     try {
       const repository = await api.get(`/repos/${inventory.owner}/${name}`);
+      if (reconcileMain && activation?.some(e=>e.name===name && e.id!==repository.id)) throw new Error('Activation repository ID differs from reviewed identity; no writes.');
       identities.set(name, repository);
       entry.identity = Object.fromEntries(['id','full_name','visibility','archived','disabled','default_branch'].map(k => [k,repository[k]]));
       entry.pypi = await pypiPlan(environmentReader, inventory, name, repository);
       result.pypi = entry.pypi;
       if (entry.pypi.blocked) throw new Error(entry.pypi.blocked);
+      if (reconcileMain && activation && !activation.some(e=>e.name===name) && entry.pypi.change) throw new Error('Drift outside reviewed activation subset; no writes.');
       if (entry.pypi.change) result.changes.push({setting:'environment.pypi',desired:entry.pypi.desired});
-      if (!dryRun) {
+      if (!dryRun && !reconcileMain) {
         const expected = expectedPlan.repositories.find(r => r.name === name);
         if (!equal(entry, expected)) throw new Error('pypi state changed since preview; fresh plan required.');
         // No mutations until every repository has been compared below.
       }
-      result.status = dryRun && entry.pypi.change ? 'planned' : dryRun ? 'compliant' : 'verified';
+      result.status = dryRun && entry.pypi.change ? 'planned' : dryRun ? 'compliant' : reconcileMain ? 'pending' : 'verified';
     } catch (error) {
       result.status = 'unresolved'; result.failures.push({setting:'environment.pypi',message:error.message});
       if (!dryRun) throw new Error(`pypi-only preflight stopped at ${name}: ${error.message}; no writes; review a fresh plan.`);
@@ -284,23 +311,36 @@ async function runPypiOnly({ api, inventory, policy, binding, dryRun, expectedPl
   }
   const previewDigest = pypiPreviewDigest(plan);
   if (!dryRun) {
-    if (previewDigest !== approvedDigest) throw new Error('Prior approved pypi preview digest differs from complete current state; no writes; preview again.');
+    if (!reconcileMain && previewDigest !== approvedDigest) throw new Error('Prior approved pypi preview digest differs from complete current state; no writes; preview again.');
     const mutationReads = pypiReadBudget(plan.repositories.filter(e => e.pypi).map(e => e.pypi)) - plan.repositories.filter(e => e.pypi).reduce((n,e)=>n+(e.pypi.before?2:1),0);
     await environmentReader.requireBudget(mutationReads); // pagination may have consumed the reserve
+    if (reconcileMain) await verifyMainSource(sourceApi, binding.revision, sourceContext);
     const readbacks = pypiReadbacks();
     readbacks.wait = wait;
     for (const entry of plan.repositories.filter(e => e.pypi)) {
       const result = results.find(r => r.name === entry.name);
-      result.after.pypi = await applyPypi(api, environmentReader, inventory, entry.name, entry.pypi, policy, identities.get(entry.name), entry.pypi, readbacks);
+      try {
+        result.after.pypi = await applyPypi(api, environmentReader, inventory, entry.name, entry.pypi, policy, identities.get(entry.name), entry.pypi, readbacks, reconcileMain ? ()=>verifyMainSource(sourceApi,binding.revision,sourceContext) : undefined);
+        result.status = 'verified';
+      } catch (error) {
+        if (!reconcileMain) throw error;
+        result.status = 'unresolved';
+        result.failures.push({setting:'environment.pypi',message:error.message});
+        for (const pending of results.filter(r => r.status === 'pending')) {
+          pending.status = 'unresolved';
+          pending.failures.push({setting:'environment.pypi',message:'Not attempted after earlier readback failure; no mutation retry.'});
+        }
+      }
       result.pypiReadbacks = readbacks.diagnostics.filter(d => d.repository === entry.name);
+      if (result.failures.length) break;
     }
   }
-  return {plan, dryRun, previewDigest, rateBudget, repositories:results, failures:results.filter(r=>r.failures.length).length, manual:[], protection:'pypi-only; no unrelated writes'};
+  return {plan, dryRun, previewDigest, authorization:reconcileMain?'protected-main':'saved-preview', selection:reconcileMain?sourceContext.selection:undefined, rateBudget, repositories:results, failures:results.filter(r=>r.failures.length).length, manual:[], protection:'pypi-only; no unrelated writes'};
 }
 
 export function summary(report) {
   const rows = report.repositories.map(r => `| ${r.name} | ${r.status} | ${r.changes.length} | ${r.pages?.setup ? 'setup + HTTPS policy' : r.pages?.https ?? 'unverified'} | ${r.failures.length} |`);
-  return `${report.previewDigest ? `Prior-preview SHA-256: \`${report.previewDigest}\`\n\n` : ""}## Repository settings ${report.dryRun ? 'preview' : 'readback'}\n\n${report.repositories.length} registered repositories; ${report.failures} unresolved. Review the JSON artifact for exact before/desired values, write outcomes and failures.\n\n| Repository | Outcome | General/protection differences | Pages | Errors |\n| --- | --- | ---: | --- | ---: |\n${rows.join('\n')}\n\nRulesets: non-weakening reconciliation with per-action plan checks. Manual settings are unverified by this controller: ${report.manual.join(', ')}. Artifacts retained 14 days.\n`;
+  return `${report.previewDigest ? `${report.authorization === 'protected-main' ? 'Observed-plan' : 'Prior-preview'} SHA-256: \`${report.previewDigest}\`\n\n` : ""}## Repository settings ${report.dryRun ? 'preview' : 'readback'}\n\n${report.repositories.length} registered repositories; ${report.failures} unresolved. Review the JSON artifact for exact before/desired values, write outcomes and failures.\n\n| Repository | Outcome | General/protection differences | Pages | Errors |\n| --- | --- | ---: | --- | ---: |\n${rows.join('\n')}\n\nRulesets: non-weakening reconciliation with per-action plan checks. Manual settings are unverified by this controller: ${report.manual.join(', ')}. Artifacts retained 14 days.\n`;
 }
 
 export function junit(report) {
@@ -314,18 +354,19 @@ export async function main(argv, { env = process.env, fetchImpl = globalThis.fet
     for (let i = 0; i < argv.length; i++) {
       const key = argv[i];
       if (Object.hasOwn(options, key)) throw new Error('Duplicate option; run --help.');
-      if (['--help', '--dry-run', '--apply', '--pypi-only', '--fail-on-drift'].includes(key)) options[key] = true;
+      if (['--help', '--dry-run', '--apply', '--pypi-only', '--reconcile-main', '--fail-on-drift'].includes(key)) options[key] = true;
       else if (['--approved-digest', '--plan-output', '--expected-plan', '--report-output', '--summary-output', '--junit'].includes(key) && argv[i + 1] && !argv[i + 1].startsWith('-')) options[key] = argv[++i];
       else throw new Error('Unknown option or missing value; run --help.');
     }
     if (options['--help']) { io.stdout.write(help); return 0; }
     const dryRun = Boolean(options['--dry-run']);
-    if (dryRun === Boolean(options['--apply']) || (!dryRun && !options['--expected-plan']) || (dryRun && options['--expected-plan']) || (!dryRun && options['--plan-output'])) throw new Error('Preview or apply with a saved plan required; run --help.');
+    if (dryRun === Boolean(options['--apply']) || (!dryRun && !options['--expected-plan'] && !options['--reconcile-main']) || (dryRun && options['--expected-plan']) || (!dryRun && options['--plan-output'])) throw new Error('Preview or apply with a saved plan required; run --help.');
     const root = repositoryRoot();
     const read = file => JSON.parse(readFileSync(file, 'utf8'));
     const revision = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim();
     const token = requireToken(env);
-    const report = await runInventory({ api: createGitHubClient({ token, fetchImpl, allowWrites: !dryRun }), inventory: read(path.join(root, 'config/github/repositories.json')), policy: readPolicyFile(), revision, dryRun, pypiOnly: Boolean(options['--pypi-only']), approvedDigest: options['--approved-digest'], environmentReader: publicEnvironmentReader(fetchImpl), expectedPlan: options['--expected-plan'] ? read(options['--expected-plan']) : undefined });
+    const sourceApi = options['--reconcile-main'] ? createGitHubClient({token:requireToken({GH_TOKEN:env.GH_SOURCE_TOKEN}),fetchImpl,allowWrites:false}) : undefined;
+    const report = await runInventory({ api: createGitHubClient({ token, fetchImpl, allowWrites: !dryRun }), inventory: read(path.join(root, 'config/github/repositories.json')), policy: readPolicyFile(), revision, dryRun, pypiOnly: Boolean(options['--pypi-only']), approvedDigest: options['--approved-digest'], reconcileMain: Boolean(options['--reconcile-main']), sourceApi, sourceContext: {repository:env.GITHUB_REPOSITORY,ref:env.GITHUB_REF,sha:env.GITHUB_SHA,protected:env.GITHUB_REF_PROTECTED,event:env.GITHUB_EVENT_NAME,workflow:env.GITHUB_WORKFLOW_REF,before:env.BEFORE_SHA,selection:env.PYPI_RECONCILIATION_SELECTION?JSON.parse(env.PYPI_RECONCILIATION_SELECTION):undefined}, environmentReader: publicEnvironmentReader(fetchImpl), expectedPlan: options['--expected-plan'] ? read(options['--expected-plan']) : undefined });
     const save = (file, text) => { if (file) { mkdirSync(path.dirname(file), { recursive: true }); writeFileSync(file, redactSecrets(text, token)); } };
     save(options['--plan-output'], JSON.stringify(report.plan, null, 2) + '\n');
     save(options['--report-output'], JSON.stringify(report, null, 2) + '\n');

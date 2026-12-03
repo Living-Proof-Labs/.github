@@ -1,0 +1,84 @@
+# SPDX-License-Identifier: Apache-2.0
+name: Reconcile declared PyPI environments
+on:
+  workflow_call:
+    outputs:
+      managed:
+        description: Whether this exact push has a PyPI reconciliation receipt.
+        value: ${{ jobs.relevant.outputs.run }}
+  workflow_dispatch:
+    inputs:
+      apply:
+        description: Repair declared PyPI environments; false is a read-only preview.
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: repository-settings
+  cancel-in-progress: false
+jobs:
+  relevant:
+    if: github.ref == 'refs/heads/main' && github.ref_protected
+    runs-on: ubuntu-24.04
+    outputs:
+      run: ${{ steps.change.outputs.run }}
+      selection: ${{ steps.change.outputs.selection }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24.22.3'
+      - id: change
+        run: node tools/github/pypi-policy-change.mjs
+        env:
+          BEFORE_SHA: ${{ github.event.before }}
+  reconcile:
+    needs: relevant
+    if: needs.relevant.outputs.run == 'true' && github.ref == 'refs/heads/main' && github.ref_protected
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: repository-administration
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24.22.3'
+      - uses: go-task/setup-task@a00fbb05ce67b35648be3c78cbc9fd85354c757e # v2.2.0
+        with:
+          version: '3.54.0'
+      - uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        id: app-token
+        with:
+          client-id: ${{ vars.REPO_ADMIN_APP_CLIENT_ID }}
+          private-key: ${{ secrets.REPO_ADMIN_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          permission-administration: write
+      - run: task setup
+      - name: Reconcile only reviewed PyPI declarations
+        run: |
+          mode=(--dry-run)
+          if [ "$EVENT" = push ] || [ "$APPLY" = true ]; then mode=(--apply --reconcile-main); fi
+          task github:settings:reconcile -- --pypi-only "${mode[@]}" --report-output artifacts/pypi.json --summary-output artifacts/pypi.md --junit artifacts/pypi.xml
+        env:
+          PYPI_RECONCILIATION_SELECTION: ${{ needs.relevant.outputs.selection }}
+          BEFORE_SHA: ${{ github.event.before }}
+          EVENT: ${{ github.event_name }}
+          APPLY: ${{ inputs.apply }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          GH_SOURCE_TOKEN: ${{ github.token }}
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: pypi-reconciliation
+          path: artifacts/
+          retention-days: 14
+          if-no-files-found: error

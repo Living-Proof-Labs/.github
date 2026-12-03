@@ -161,6 +161,7 @@ describe('Merge-queue review contracts', () => {
       'bootstrap-agent-apps.yml',
       'collect-classic-protections.yml',
       'keel-comment-pilot.yml',
+      'reconcile-pypi.yml',
       'verify.yml',
     ]);
     for (const name of names) {

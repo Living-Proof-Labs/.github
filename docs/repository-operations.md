@@ -85,7 +85,9 @@ It is dated evidence, not a current API measurement.
 
 ## Apply a reviewed change
 
-Open **Actions → Apply repository settings → Run workflow** on `main`.
+The following describes the legacy saved-plan repair workflow; normal PyPI
+reconciliation follows the protected-merge path in Python publication environments
+below. Open **Actions → Apply repository settings → Run workflow** on `main`.
 **Apply** defaults to false. **Scope** defaults to `pypi`, the bounded Python
 environment rollout described below; `all` explicitly selects the pre-existing
 full-inventory controller and requires separate authorization. There is no
@@ -373,17 +375,40 @@ environment named `pypi`: selected deployment branches, exactly the `main`
 register a PyPI project, configure a trusted publisher, publish a package, or
 change a release workflow.
 
-Use the existing protected settings preview/apply/readback workflow and
-`task github:settings:reconcile -- --pypi-only --dry-run --plan-output artifacts/settings-plan.json`.
-Select workflow scope `pypi` (the default). This scope cannot write general
-repository settings, Pages, rulesets or secrets; scope is bound into the saved
-plan. The pre-existing `all` scope requires separate authorization.
-Preview makes no writes even with an Administration-write token. Application
-requires the saved source/policy/inventory-bound plan, a fresh matching snapshot,
-and the existing explicitly selected protected-main apply operation. This change
-does not auto-apply the declaration. `task github:settings:check` and its JUnit
-variant include an individual `environment.pypi` result for every enrolled repo;
-missing or wrong policy is drift, and denied/incomplete evidence is unverified.
+The required pull-request settings report includes the read-only PyPI plan.
+Unreadable, partial or unsafe plans fail that check; safe creation drift is shown
+for review without writing. After a normal protected merge changes the declared
+PyPI package set or its inventory membership, `reconcile-pypi.yml` automatically
+reconciles only that scope. Unrelated main pushes and unrelated policy fields do
+not activate it. This rollout also adds a versioned
+`config/github/pypi-activation.json` marker for exactly Evaluator Health, Run,
+Scenario, Unitree G1, Unitree Go1 and Specs. Its addition activates this reviewed
+merge even though those six are already declared. It permits only restrictive
+creation or adding main to a restrictive empty environment. Marker entries bind
+exact repository names and numeric IDs; any same-name replacement stops the
+whole batch before writes. The other nine environments are outside this activation
+and are not rediscovered or claimed freshly verified. The unchanged marker does
+not retrigger later unrelated pushes, and no duplicate manual apply follows it.
+The reconciliation does not wait for the strict live-settings audit, which would
+otherwise fail on the very missing environments being reconciled.
+
+Verify calls the scoped reusable workflow on main pushes; the selector returns an
+explicit activation, policy-diff or none decision from exact Git objects before
+any App token is obtained. The controller independently rebinds that decision to
+the committed marker and event. Missing/empty selection and arbitrary subsets
+cannot become all-enrolled scope. Manual repair has its own validated event and
+source identity.
+
+The serialized job uses exact protected main source and one
+bounded live plan; it requires no second preview receipt. An old queued run stops
+if protected main has moved before application.
+
+Manual dispatch of that workflow remains available for repair (`apply: true`)
+or read-only preview (the default). Local read-only inspection is
+`task github:settings:reconcile -- --pypi-only --dry-run`.
+The generic settings workflow retains its separate saved-plan authorization and
+never automatically applies unrelated settings. Legacy PyPI saved-plan invocation
+is still supported for existing repair receipts; it is not the normal path.
 
 Environment reads use a separate anonymous HTTPS transport against GitHub's
 public API after verifying active public repository identity and default branch
@@ -446,57 +471,59 @@ it is not an operator Python distribution. The remaining inventoried repositorie
 manifest in the inspected trees. They are deliberately excluded. Revisit this
 explicit subset in a reviewed policy change when product packaging changes.
 
-### Public read budgets and protected phases
+### Public read budgets and protected reconciliation
 
-Preview, apply and readback are separate protected jobs. Each checks the anonymous
-GitHub core rate budget using `/rate_limit` before proceeding. A new runner is
-never assumed to have a fresh quota. Insufficient or unavailable budget stops the
-phase before writes and reports the reset time; wait for that reset and rerun the
-failed protected phase with the same reviewed source. No token, grant, write retry, or IP rotation is added. A changed saved plan requires a new preview.
+Each main reconciliation verifies its workflow identity, exact revision, main
+protection and current main SHA before discovery, before the batch, and before
+every actual mutation, including one following a stabilization wait.
+Repository identity reads use the existing App. Protected-main branch
+reads use the workflow token with its existing contents-read permission, not a
+new Settings App grant. That separate client is read-only. Environment reads remain public;
+no Actions-read grant or credential workaround is added. The job first reserves
+two calls per scoped package plus four reserve calls for bounded discovery
+(16 for the six-entry activation, 34 for an explicit all-enrolled repair). After that one discovery,
+it checks the remaining budget for exactly the needed changed-entry readbacks
+plus four extra GETs shared by all stabilization attempts. Additional list pages
+consume quota; insufficient remaining budget stops before any mutation.
 
-Authenticated repository metadata already read by the controller supplies the
-public/active/main identity check. Environment discovery is fully paginated (bounded to ten pages); each present
-policy is read once per phase. Extra discovery pages consume the available budget;
-a second pre-write budget check refuses the entire batch if that leaves too few
-reads for mutations and their readbacks. A no-op is not rechecked in apply. For a changed environment,
-the complete batch snapshot and approved digest guard the first write, and each
-immediate targeted environment GET and branch-policy GET guard the next mutation
-for that environment. Post-write checks do not rediscover the full environment
-list, whose cached result may lag the write. The successful write response binds
-the expected environment or branch-policy identity; it is not a substitute for
-GET verification. Preview and final readback retain full environment discovery.
+Compliant entries are skipped and their discovery evidence is retained. Changed
+entries receive complete targeted environment and typed branch-list readbacks
+after each actual PUT or POST. Those verified observations become the final
+per-repository receipt; no mandatory second all-15 discovery follows. Each receipt
+is point-in-time evidence, not an assertion against subsequent outside changes.
+On the exact managed push, the ordinary strict job waits for this same-workflow
+reconciliation and downloads its exact-commit receipt. It validates source,
+selection, repository IDs and complete successful entries, then performs all
+non-PyPI audits without another public PyPI scan. The six verified entries are
+reported as matches; the nine outside activation are explicit skipped cases,
+not newly passing claims. A missing, failed or mismatched receipt fails closed.
+The release gate requires both reconciliation and the remaining strict audit.
+Unrelated pushes, schedules and manual audits retain the independent full PyPI
+drift audit. No gate waits on a prior strict audit that the missing six would fail.
 
-A mismatched readback is rechecked only if the entire pre-write state persists.
-After creation, a targeted 404 may represent the already-proven absent state;
-preview still requires complete environment discovery to establish absence.
-Unexpected grants, changed protections, other read errors and malformed state stop
-immediately. Two extra snapshots at most are shared across the entire apply,
-using the four-request reserve below, with bounded one/two-second delays per
-write. Exhaustion stops safely; writes are never retried. Diagnostics record
-before, expected and each observed state, both on successful convergence and in
-the failure message. A later independent audit cannot turn an exhausted apply
-into success. More propagation delay than this bound requires a fresh reviewed
-plan, not a larger unbudgeted retry loop.
-The batch comparison is not an atomic snapshot: the no-concurrent-admin condition
-still applies during collection and application.
+With single-page discovery:
 
-The observed seven-existing/eight-missing layout costs 22 public reads in preview,
-54 in apply (including all mutation readbacks), and 30 in independent final
-readback. Gates reserve four more requests for the shared GET rechecks: preview/readback require 34 available,
-and this apply requires 58. Fifteen already-correct environments need 30 per phase
-and no writes. These numbers do not imply a combined 106-read workflow fits one
-60-request hourly window. A shared exhausted quota deliberately blocks the next
-phase until reset. Larger/unexpected plans also stop before writes when their
-bounded requirement cannot fit. Concurrent unrelated API consumers can consume
-quota; any resulting read failure stops the apply without automatic retries and
-may leave earlier restrictive creations, requiring fresh review before resumption.
+| Initial state | Public discovery | Changed-entry reads | Extra GET reserve | Actual public GETs including two rate checks | Writes |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Six-only activation, all absent | 6 | 24 | 4 | 32 | 12 |
+| 7 correct, 8 absent (all-enrolled repair) | 22 | 32 | 4 | 56 | 16 |
+| 9 correct, 6 absent (all-enrolled repair) | 24 | 24 | 4 | 50 | 12 |
+| 15 correct | 30 | 0 | 4 | 32 | 0 |
 
-For CLI application, pass `--pypi-only --apply --expected-plan PLAN.json
---approved-digest SHA256`. The workflow input is conditionally mandatory only for
-`pypi` apply, leaving preview and the existing generic controller unchanged. The
-receipt canonicalizes object keys and binds source, policy, inventory, repository
-identity, observed managed state and planned action. Timestamps and transport
-metadata are excluded. Any state difference, including a formerly absent
-environment becoming compliant, rejects the entire batch with zero writes and
-requires a new read-only preview and approval digest. No digest or a mismatched
-digest likewise permits no writes.
+The four-call reserve is not spent unless needed; seven/eight plus all four
+rechecks uses 60 calls including rate checks. Authenticated metadata additionally
+uses one repository identity read per scoped package, two initial protected-main
+reads, and one protected-main read before each actual mutation. The six-absent
+activation therefore uses 6 metadata reads and 14 protected-main reads. Prior PR or unrelated
+traffic can consume the same public quota: no runner/IP reset is assumed. Missing
+budget, malformed/partial state and any unexpected grant or protection stop safely.
+
+Only the complete canonical pre-write state may receive GET-only stabilization:
+a first 65-second wait and a final 5-second wait, at most two extra snapshots
+across the batch. No-cache requests ask for revalidation but do not guarantee
+origin consistency. Unexpected identity, reviewer/role, timer, bypass, selection
+or branch/tag changes fail immediately. Mutation replay, deletion of unexpected
+grants and resetting environments are never supported. A restrictive empty
+creation may resume in a fresh trusted reconciliation after an interrupted run.
+Do not run a parallel manual writer; GitHub provides no atomic environment
+compare-and-create guarantee.

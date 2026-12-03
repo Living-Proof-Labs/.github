@@ -306,3 +306,111 @@ test('Booster-style POST with prior empty state beyond three seconds converges w
  assert.equal(checks.diagnostics[1].attempts.length,3);
  assert.deepEqual(checks.diagnostics[1].attempts.slice(0,2).map(a=>a.observed.branches),[[],[]]);
 });
+
+const mainContext = {repository:'Living-Proof-Labs/.github',ref:'refs/heads/main',sha:'a'.repeat(40),protected:'true',event:'workflow_dispatch',selection:{mode:'manual-repair'},workflow:'Living-Proof-Labs/.github/.github/workflows/reconcile-pypi.yml@refs/heads/main'};
+function mainFleet(existing) {
+ const f=fleet(existing),get=f.api.get;f.branchReads=0;
+ f.api.get=async p=>{
+  if(p==='/repos/Living-Proof-Labs/.github/branches/main'){
+   f.branchReads++;return {protected:true,commit:{sha:f.moved && f.branchReads>1?'b'.repeat(40):f.revision}};
+  }const r=await get(p);return {...r,id:1000+f.inventory.repositories.indexOf(p.split('/')[3])};
+ };
+ f.readSource=()=>({policy:f.policy,inventory:f.inventory,activation:null});
+ f.reconcile=()=>runInventory({...f,dryRun:false,reconcileMain:true,sourceContext:mainContext});
+ return f;
+}
+for(const existing of [7,9,15])test(`trusted main ${existing}/15: one live discovery, changed-only readbacks, no receipt`,async()=>{
+ const f=mainFleet(existing);const result=await f.reconcile();
+ assert.equal(result.failures,0);assert.equal(f.reads,75-3*existing);
+ assert.equal(f.writes.length,2*(15-existing));assert.equal(f.branchReads,2+2*(15-existing));
+ assert.ok(result.repositories.every(r=>r.status==='verified' && r.after.pypi.change===false));
+ assert.ok(f.requested[1]<=60-(15+existing));
+ f.reads=0;f.writes.length=0;f.remaining=60;
+ await f.reconcile();assert.equal(f.reads,30);assert.equal(f.writes.length,0);
+});
+test('trusted main refuses changed protection/source, unexpected last grant and insufficient budget before any mutation',async()=>{
+ for(const kind of ['moved','drift','quota','partial']){
+  const f=mainFleet(7);
+  if(kind==='moved')f.moved=true;
+  if(kind==='quota')f.remaining=40;
+  if(kind==='drift'){f.states['package-14'].env=clone(env);f.states['package-14'].branches=[{id:99,name:'*',type:'tag'}];}
+  if(kind==='partial')f.states['package-14'].reader.get=async()=>({total_count:2,environments:[]});
+  await assert.rejects(f.reconcile());assert.equal(f.writes.length,0,kind);
+ }
+});
+test('main reconciliation cannot be used for PR, non-main, unrelated scope or unbound source',async()=>{
+ for(const delta of [{event:'pull_request'},{ref:'refs/heads/topic'},{sha:'b'.repeat(40)},{protected:'false'},{workflow:'other'}]){
+  const f=mainFleet(15);
+  await assert.rejects(runInventory({...f,dryRun:false,reconcileMain:true,sourceContext:{...mainContext,...delta}}),/protected main|source event|push baseline/);
+  assert.equal(f.writes.length,0);assert.equal(f.reads,0);
+ }
+ const f=mainFleet(15);await assert.rejects(runInventory({...f,pypiOnly:false,dryRun:false,reconcileMain:true,sourceContext:mainContext}),/explicit pypi/);
+ assert.equal(f.writes.length,0);
+});
+test('required PR preview accepts safe planned changes but refuses unknown or destructive drift',async()=>{
+ const text='Living-Proof-Labs/package\n0 difference(s) found; 0 error(s).';
+ const f=fixture();assert.match(await annotatePypi(text,policy,inventory,f.reader,true),/environment.pypi: drift/);assert.equal(f.writes.length,0);
+ f.fail=403;await assert.rejects(annotatePypi(text,policy,inventory,f.reader,true),/Required PyPI preview incomplete/);
+ const g=fixture(env,[{id:8,name:'*',type:'branch'}]);await assert.rejects(annotatePypi(text,policy,inventory,g.reader,true),/Required PyPI preview incomplete/);assert.equal(g.writes.length,0);
+});
+test('main partial failure retains final receipts and stops subsequent writes without replay',async()=>{
+ const f=mainFleet(7);f.wait=async()=>{};
+ const state=f.states['package-8'],get=state.reader.get;
+ state.reader.get=async p=>{if(state.writes.length && p.endsWith('/environments/pypi'))throw Error('unavailable');return get(p);};
+ const report=await f.reconcile();
+ assert.ok(report.failures>0);
+ assert.equal(report.repositories[7].status,'verified');
+ assert.equal(report.repositories[7].after.pypi.change,false);
+ assert.equal(report.repositories[8].status,'unresolved');
+ assert.equal(report.repositories[9].status,'unresolved');
+ assert.equal(f.states['package-8'].writes.length,1);
+ assert.equal(f.states['package-9'].writes.length,0);
+});
+test('activation binds exact committed entries and authenticated IDs; missing or subset selection cannot broaden',async()=>{
+ for(const kind of ['valid','wrong-id','missing','empty','subset','wrong-mode']){
+  const f=mainFleet(9),entries=f.inventory.repositories.slice(9).map((name,i)=>({name,id:1009+i}));
+  const marker={version:1,operations:['create-restrictive','add-main-to-restrictive-empty'],repositories:entries};
+  f.readSource=sha=>({policy:f.policy,inventory:f.inventory,activation:sha===f.revision?marker:null});
+  let selection={mode:'activation',entries};
+  if(kind==='missing')selection=undefined;
+  if(kind==='empty')selection={mode:'activation',entries:[]};
+  if(kind==='subset')selection={mode:'activation',entries:entries.slice(1)};
+  if(kind==='wrong-mode')selection={mode:'policy-diff'};
+  if(kind==='wrong-id'){const get=f.api.get;f.api.get=async p=>{const r=await get(p);return p.endsWith('/package-14')?{...r,id:42}:r;};}
+  const run=()=>runInventory({...f,dryRun:false,reconcileMain:true,sourceContext:{...mainContext,event:'push',workflow:'Living-Proof-Labs/.github/.github/workflows/verify.yml@refs/heads/main',before:'b'.repeat(40),selection}});
+  if(kind==='valid'){const r=await run();assert.equal(r.failures,0);assert.equal(f.reads,30);assert.equal(f.writes.length,12);assert.ok(f.writes.every(w=>entries.some(e=>w.resource.includes('/'+e.name+'/'))));}
+  else {await assert.rejects(run());assert.equal(f.writes.length,0,kind);}
+ }
+});
+test('main advancing during stabilization stops the next mutation without another discovery',async()=>{
+ const f=mainFleet(7);const get=f.states['package-7'].reader.get;let stale=true;
+ f.states['package-7'].reader.get=async p=>{if(f.states['package-7'].writes.length===1&&p.endsWith('/environments/pypi')&&stale){stale=false;throw Object.assign(Error('absent'),{status:404});}return get(p);};
+ f.wait=async()=>{f.moved=true;};
+ const r=await f.reconcile();assert.ok(r.failures>0);assert.equal(f.writes.length,1);assert.equal(f.writes[0].method,'PUT');
+});
+test('same-commit activation receipt replaces parallel public reads; invalid receipts cannot skip audit',async()=>{
+ const f=mainFleet(9),entries=f.inventory.repositories.slice(9).map((name,i)=>({name,id:1009+i}));
+ const marker={version:1,operations:['create-restrictive','add-main-to-restrictive-empty'],repositories:entries};
+ f.readSource=sha=>({policy:f.policy,inventory:f.inventory,activation:sha===f.revision?marker:null});
+ const context={...mainContext,event:'push',workflow:'Living-Proof-Labs/.github/.github/workflows/verify.yml@refs/heads/main',before:'b'.repeat(40),selection:{mode:'activation',entries}};
+ const receipt=await runInventory({...f,dryRun:false,reconcileMain:true,sourceContext:context});
+ const reader={requireBudget(){throw Error('duplicate public read');},get(){throw Error('duplicate public read');}};
+ const text=f.inventory.repositories.map(n=>'Living-Proof-Labs/'+n).join('\n')+'\n0 difference(s) found; 0 error(s).';
+ const out=await annotatePypi(text,f.policy,f.inventory,reader,false,{receipt,context,readSource:f.readSource});
+ assert.equal(out.match(/environment.pypi: matches/g).length,6);
+ assert.equal(out.match(/environment.pypi: deferred/g).length,9);
+ for(const kind of ['revision','scope','failure','id']){
+  const bad=clone(receipt);
+  if(kind==='revision')bad.plan.revision='c'.repeat(40);
+  if(kind==='scope')bad.selection.entries=[];
+  if(kind==='failure')bad.failures=1;
+  if(kind==='id')bad.plan.repositories[9].identity.id=42;
+  await assert.rejects(annotatePypi(text,f.policy,f.inventory,reader,false,{receipt:bad,context,readSource:f.readSource}));
+ }
+});
+test('bounded activation PR preview reads only declared activation entries, no second all-15 scan',async()=>{
+ const f=fixture(),inv={owner:'Living-Proof-Labs',repositories:['package','other']},p={pypi_environments:['package','other']};
+ let budget;f.reader.requireBudget=async n=>{budget=n;};
+ const out=await annotatePypi('Living-Proof-Labs/package\nLiving-Proof-Labs/other\n0 difference(s) found; 0 error(s).',p,inv,f.reader,true,undefined,['package']);
+ assert.equal(budget,7);assert.match(out,/environment.pypi: deferred/);assert.ok(f.reads.every(p=>!p.includes('/other')));assert.equal(f.writes.length,0);
+});

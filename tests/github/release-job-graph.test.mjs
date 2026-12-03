@@ -65,7 +65,7 @@ const events = ['pull_request', 'merge_group', 'schedule', 'workflow_dispatch', 
 const refs = ['refs/heads/main', 'refs/heads/topic', 'refs/pull/1/merge', 'refs/heads/gh-readonly-queue/main/pr-1-abc'];
 
 test('the model reproduces the observed runs: a pull request skips the strict audit and the release, a push skips the settings report', () => {
-  assert.deepEqual(names.filter(n => simulate('pull_request', 'refs/pull/1/merge')[n] === 'skipped').sort(), ['release', 'trusted-repository-settings']);
+  assert.deepEqual(names.filter(n => simulate('pull_request', 'refs/pull/1/merge')[n] === 'skipped').sort(), ['pypi-reconcile', 'release', 'trusted-repository-settings']);
   const push = simulate('push', 'refs/heads/main');
   assert.equal(push['repository-settings'], 'skipped', 'the report job is skipped on every push, by design');
   assert.equal(push['verification-gate'], 'success');
