@@ -13,12 +13,11 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 
-const REPO = "Living-Proof-Labs/collaboration-guidelines";
+import { GUIDELINES as REPO, guidelinesPresetVersion } from "./preset-version.mjs";
 const TAG = /^v(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/;
 function usesRe() {
   return /^\s+uses:\s*Living-Proof-Labs\/collaboration-guidelines\/\.github\/workflows\/([\w.-]+\.ya?ml)@(\S+)\s*$/gm;
 }
-const PRESET = /^github>Living-Proof-Labs\/collaboration-guidelines:renovate-preset#(.+)$/;
 const SHARED_RELEASE_INPUTS = new Set([
   "dry-run",
   "draft-release",
@@ -72,7 +71,7 @@ function guidelineCalls(text = null) {
 
 function presetRefs(config = null) {
   config = config ?? JSON.parse(readFileSync(join(ROOT, "renovate.json"), "utf8"));
-  return (config.extends ?? []).map((item) => item.match(PRESET)?.[1]).filter(Boolean);
+  return [guidelinesPresetVersion(config)];
 }
 
 function pinnedVersions(text = null, config = null) {
