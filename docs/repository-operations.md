@@ -369,9 +369,7 @@ authorizes settings changes. Do not reuse superseded previews.
 The checked-in `pypi_environments` subset in
 `config/github/repository-policy.json` declares the active distributable Python
 package repositories from the canonical inventory, including those configured
-manually. The `livingproof-reporter` entry is a scoped exception: prepare its
-restricted environment for the [planned Python CLI wheel](https://github.com/Living-Proof-Labs/livingproof-reporter/issues/1)
-before its manifest lands. This policy manages only the GitHub deployment
+manually. The new Reporter, Results, GitHub Actions Results, Robot, and Sim package repositories are explicitly pre-provisioned before their Python manifests land. Action-only repositories are not publishers. This policy manages only the GitHub deployment
 environment named `pypi`: selected deployment branches, exactly the `main`
 **branch**, and no tag policies (including a tag named `main`). It does not
 register a PyPI project, configure a trusted publisher, publish a package, or
@@ -440,8 +438,8 @@ fresh read-before-write and readback detect observed changes but cannot eliminat
 a concurrent writer between requests. No real settings application is part of
 this development verification.
 
-Enrollment evidence is recorded below. Reporter is explicitly marked as planned;
-all other entries link to distributable package manifests.
+Enrollment evidence is recorded below. Planned packages are marked as pre-provisioned;
+other entries link to distributable package manifests.
 
 | Repository | Manifest | Source commit |
 | --- | --- | --- |
@@ -454,6 +452,10 @@ all other entries link to distributable package manifests.
 | livingproof-evaluator-scenario | `pyproject.toml` | [29b5707](https://github.com/Living-Proof-Labs/livingproof-evaluator-scenario/blob/29b57075c417b4fcda893442b7596308083778a7/pyproject.toml) |
 | livingproof-health | `pyproject.toml` | [43a3302](https://github.com/Living-Proof-Labs/livingproof-health/blob/43a33022b0370a8bc0ffb27ae62b9088ec8eca02/pyproject.toml) |
 | livingproof-reporter | [Planned CLI wheel](https://github.com/Living-Proof-Labs/livingproof-reporter/issues/1) | [05c841b](https://github.com/Living-Proof-Labs/livingproof-reporter/blob/05c841b788d66b273f06c7286f1142573d5c2d00/README.md) (no manifest yet) |
+| livingproof-results | Planned Python package | [Repository scope](https://github.com/Living-Proof-Labs/livingproof-results#readme) |
+| livingproof-results-github-actions | Planned Python package | [Repository scope](https://github.com/Living-Proof-Labs/livingproof-results-github-actions#readme) |
+| livingproof-robot | Planned Python package | [Repository scope](https://github.com/Living-Proof-Labs/livingproof-robot#readme) |
+| livingproof-sim | Planned Python package | [Repository scope](https://github.com/Living-Proof-Labs/livingproof-sim#readme) |
 | livingproof-sim-gazebo | `pyproject.toml` | [660e20c](https://github.com/Living-Proof-Labs/livingproof-sim-gazebo/blob/660e20c38cffc6be79b58fee08d5da7cd04181fb/pyproject.toml) |
 | livingproof-sim-mujoco | `pyproject.toml` | [8015fe4](https://github.com/Living-Proof-Labs/livingproof-sim-mujoco/blob/8015fe4f9ff56bea69e32a4cfaaa4f363b71c654/pyproject.toml) |
 | livingproof-unitree-g1 | `pyproject.toml` | [b018ac0](https://github.com/Living-Proof-Labs/livingproof-unitree-g1/blob/b018ac0d8d48a8db1091964b230baef111d9e800/pyproject.toml) |

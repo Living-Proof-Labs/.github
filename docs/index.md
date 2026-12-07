@@ -218,6 +218,9 @@ fresh clone to a rendered report. Then find the project for your part of the wor
 | Verify Action | Runs verification in GitHub Actions. | [verify-action](https://github.com/Living-Proof-Labs/verify-action) | Not yet published |
 | Report Action | Publishes reports from stored verification results. | [report-action](https://github.com/Living-Proof-Labs/report-action) | Not yet published |
 | Release Action | Versions, tags, and creates GitHub releases. | [release-action](https://github.com/Living-Proof-Labs/release-action) | Not yet published |
+| PyPI Action | Reusable GitHub Actions to verify and publish PyPI release artifacts. | [pypi-action](https://github.com/Living-Proof-Labs/pypi-action) | Not yet published |
+| Living Proof Robot | Robot interfaces and deterministic test doubles. | [livingproof-robot](https://github.com/Living-Proof-Labs/livingproof-robot) | Not yet published |
+| Living Proof Sim | Simulator interfaces and deterministic test doubles. | [livingproof-sim](https://github.com/Living-Proof-Labs/livingproof-sim) | Not yet published |
 
 Archived reference: [unitree-foxglove-sdk](https://github.com/Living-Proof-Labs/unitree-foxglove-sdk),
 a robot visualization example, remains available for historical reference.

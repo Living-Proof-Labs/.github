@@ -224,6 +224,21 @@
       "repository": "release-action",
       "title": "Release Action",
       "summary": "Versions, tags, and creates GitHub releases."
+    },
+    {
+      "repository": "pypi-action",
+      "title": "PyPI Action",
+      "summary": "Reusable GitHub Actions to verify and publish PyPI release artifacts."
+    },
+    {
+      "repository": "livingproof-robot",
+      "title": "Living Proof Robot",
+      "summary": "Robot interfaces and deterministic test doubles."
+    },
+    {
+      "repository": "livingproof-sim",
+      "title": "Living Proof Sim",
+      "summary": "Simulator interfaces and deterministic test doubles."
     }
   ]
 }
