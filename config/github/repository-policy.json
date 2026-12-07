@@ -417,10 +417,12 @@
     "livingproof-evaluator-run",
     "livingproof-evaluator-scenario",
     "livingproof-health",
+    "livingproof-reporter",
     "livingproof-sim-gazebo",
     "livingproof-sim-mujoco",
     "livingproof-unitree-g1",
     "livingproof-unitree-go1",
+    "livingproof-verifier",
     "robot-capability-specs"
   ]
 }
