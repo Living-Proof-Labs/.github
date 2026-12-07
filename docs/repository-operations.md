@@ -368,8 +368,10 @@ authorizes settings changes. Do not reuse superseded previews.
 
 The checked-in `pypi_environments` subset in
 `config/github/repository-policy.json` declares the active distributable Python
-package repositories from the canonical inventory. It includes repositories
-already configured manually. This policy manages only the GitHub deployment
+package repositories from the canonical inventory, including those configured
+manually. The `livingproof-reporter` entry is a scoped exception: prepare its
+restricted environment for the [planned Python CLI wheel](https://github.com/Living-Proof-Labs/livingproof-reporter/issues/1)
+before its manifest lands. This policy manages only the GitHub deployment
 environment named `pypi`: selected deployment branches, exactly the `main`
 **branch**, and no tag policies (including a tag named `main`). It does not
 register a PyPI project, configure a trusted publisher, publish a package, or
@@ -380,13 +382,12 @@ Unreadable, partial or unsafe plans fail that check; safe creation drift is show
 for review without writing. After a normal protected merge changes the declared
 PyPI package set or its inventory membership, `reconcile-pypi.yml` automatically
 reconciles only that scope. Unrelated main pushes and unrelated policy fields do
-not activate it. This recovery updates the versioned
-`config/github/pypi-activation.json` marker for exactly Unitree G1, Unitree Go1 and Specs. Its change activates this reviewed
-merge even though those three are already declared. It permits only restrictive
+not activate it. A reviewed change to the versioned
+`config/github/pypi-activation.json` marker can explicitly activate a bounded
+scope, including already-declared repositories. It permits only restrictive
 creation or adding main to a restrictive empty environment. Marker entries bind
 exact repository names and numeric IDs; any same-name replacement stops the
-whole batch before writes. The other twelve environments are outside this activation
-and are not rediscovered or claimed freshly verified. The unchanged marker does
+whole batch before writes. Entries outside the marker's scope are not rediscovered or claimed freshly verified. The unchanged marker does
 not retrigger later unrelated pushes, and no duplicate manual apply follows it.
 The reconciliation does not wait for the strict live-settings audit, which would
 otherwise fail on the very missing environments being reconciled.
@@ -439,27 +440,25 @@ fresh read-before-write and readback detect observed changes but cannot eliminat
 a concurrent writer between requests. No real settings application is part of
 this development verification.
 
-Enrollment evidence was checked against the public package manifests at these
-source commits. Capability Verifier builds and tests its installable wheel via
-`.github/scripts/check_wheel_install.py` using setuptools package discovery;
-it is not inferred from a docs-only dependency file.
+Enrollment evidence is recorded below. Reporter is explicitly marked as planned;
+all other entries link to distributable package manifests.
 
 | Repository | Manifest | Source commit |
 | --- | --- | --- |
-| capability-verifier | `pyproject.toml` | [1cffd05](https://github.com/Living-Proof-Labs/capability-verifier/blob/1cffd05b79b7ab1d0561aebf74109bcea626ea16/pyproject.toml) |
 | livingproof | `pyproject.toml` | [bf21d0d](https://github.com/Living-Proof-Labs/livingproof/blob/bf21d0db95f099383738fd151dfc6ddac5c97760/pyproject.toml) |
 | livingproof-booster-t1 | `pyproject.toml` | [31901f3](https://github.com/Living-Proof-Labs/livingproof-booster-t1/blob/31901f39ca3628a5f237473ac383335ec724654e/pyproject.toml) |
-| livingproof-capability-report | `pyproject.toml` | [ff27802](https://github.com/Living-Proof-Labs/livingproof-capability-report/blob/ff278022ec5989ae22cfce17b88534a4d45bad94/pyproject.toml) |
 | livingproof-common | `pyproject.toml` | [4ee7bf0](https://github.com/Living-Proof-Labs/livingproof-common/blob/4ee7bf099698bb5f8f5f0d6e0d0d020c1d7927c0/pyproject.toml) |
 | livingproof-evaluator | `pyproject.toml` | [1419275](https://github.com/Living-Proof-Labs/livingproof-evaluator/blob/1419275ff3c9d2dd12b30d7277b3f91cd8426803/pyproject.toml) |
 | livingproof-evaluator-health | `pyproject.toml` | [a03164f](https://github.com/Living-Proof-Labs/livingproof-evaluator-health/blob/a03164f865e5e170c925dbd2c4c82d7e57536d45/pyproject.toml) |
 | livingproof-evaluator-run | `pyproject.toml` | [bde2cf3](https://github.com/Living-Proof-Labs/livingproof-evaluator-run/blob/bde2cf386125fe2c6ee0d4097d66ccd0374f8b31/pyproject.toml) |
 | livingproof-evaluator-scenario | `pyproject.toml` | [29b5707](https://github.com/Living-Proof-Labs/livingproof-evaluator-scenario/blob/29b57075c417b4fcda893442b7596308083778a7/pyproject.toml) |
 | livingproof-health | `pyproject.toml` | [43a3302](https://github.com/Living-Proof-Labs/livingproof-health/blob/43a33022b0370a8bc0ffb27ae62b9088ec8eca02/pyproject.toml) |
+| livingproof-reporter | [Planned CLI wheel](https://github.com/Living-Proof-Labs/livingproof-reporter/issues/1) | [05c841b](https://github.com/Living-Proof-Labs/livingproof-reporter/blob/05c841b788d66b273f06c7286f1142573d5c2d00/README.md) (no manifest yet) |
 | livingproof-sim-gazebo | `pyproject.toml` | [660e20c](https://github.com/Living-Proof-Labs/livingproof-sim-gazebo/blob/660e20c38cffc6be79b58fee08d5da7cd04181fb/pyproject.toml) |
 | livingproof-sim-mujoco | `pyproject.toml` | [8015fe4](https://github.com/Living-Proof-Labs/livingproof-sim-mujoco/blob/8015fe4f9ff56bea69e32a4cfaaa4f363b71c654/pyproject.toml) |
 | livingproof-unitree-g1 | `pyproject.toml` | [b018ac0](https://github.com/Living-Proof-Labs/livingproof-unitree-g1/blob/b018ac0d8d48a8db1091964b230baef111d9e800/pyproject.toml) |
 | livingproof-unitree-go1 | `pyproject.toml` | [85723a9](https://github.com/Living-Proof-Labs/livingproof-unitree-go1/blob/85723a949aae3b7d4186f147e94e9421075a0f62/pyproject.toml) |
+| livingproof-verifier | `pyproject.toml` | [166c939](https://github.com/Living-Proof-Labs/livingproof-verifier/blob/166c939cf0c98991f1eeda9fc96e7cadfd971973/pyproject.toml) |
 | robot-capability-specs | `python/pyproject.toml` | [c4aa18f](https://github.com/Living-Proof-Labs/robot-capability-specs/blob/c4aa18f561c7b1f4ee4c325ebf0b0ebc6987fa4a/python/pyproject.toml) |
 
 Worlds and the organization manual publisher use `tool.uv.package = false` for
@@ -480,7 +479,7 @@ reads use the workflow token with its existing contents-read permission, not a
 new Settings App grant. That separate client is read-only. Environment reads remain public;
 no Actions-read grant or credential workaround is added. The job first reserves
 two calls per scoped package plus four reserve calls for bounded discovery
-(10 for the three-entry activation, 34 for an explicit all-enrolled repair). After that one discovery,
+(for example, 8 calls for two entries). After that one discovery,
 it checks the remaining budget for exactly the needed changed-entry readbacks
 plus two extra GETs per planned mutation (one complete recheck). Additional list pages
 consume quota; insufficient remaining budget stops before any mutation.
@@ -488,14 +487,13 @@ consume quota; insufficient remaining budget stops before any mutation.
 Compliant entries are skipped and their discovery evidence is retained. Changed
 entries receive complete targeted environment and typed branch-list readbacks
 after each actual PUT or POST. Those verified observations become the final
-per-repository receipt; no mandatory second all-15 discovery follows. Each receipt
+per-repository receipt; no mandatory second full discovery follows. Each receipt
 is point-in-time evidence, not an assertion against subsequent outside changes.
 On the exact managed push, the ordinary strict job waits for this same-workflow
 reconciliation and downloads its exact-commit receipt. It validates source,
 selection, repository IDs and complete successful entries, then performs all
-non-PyPI audits without another public PyPI scan. The three verified entries are
-reported as matches; the twelve outside activation are explicit skipped cases,
-not newly passing claims. A missing, failed or mismatched receipt fails closed.
+non-PyPI audits without another public PyPI scan. Verified entries are reported as matches; those outside activation are
+explicit skipped cases, not newly passing claims. A missing, failed or mismatched receipt fails closed.
 The release gate requires both reconciliation and the remaining strict audit.
 Unrelated pushes, schedules and manual audits retain the independent full PyPI
 drift audit. No gate waits on a prior strict audit that the missing environments would fail.
@@ -504,7 +502,7 @@ With single-page discovery:
 
 | Initial state | Public discovery | Changed-entry reads | Extra GET reserve | Actual public GETs including two rate checks | Writes |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Three-only recovery activation, all absent | 3 | 12 | 12 | 17 | 6 |
+| Three-target scope, all absent | 3 | 12 | 12 | 17 | 6 |
 | Six-target scope, all absent | 6 | 24 | 24 | 32 | 12 |
 | 7 correct, 8 absent (refused: budget exceeds 60) | 22 | 32 | 32 | 56 | 16 |
 | 12 correct, 3 absent (all-enrolled repair) | 27 | 12 | 12 | 41 | 6 |
