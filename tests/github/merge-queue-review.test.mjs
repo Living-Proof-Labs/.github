@@ -38,13 +38,14 @@ describe('Merge-queue review contracts', () => {
       'livingproof-unitree-go1',
       'livingproof-verifier',
       'livingproof-worlds',
+      'pypi-action',
       'release-action',
       'report-action',
       'robot-capability-specs',
       'verify-action',
       'website',
     ]);
-    assert.equal(inventory.repositories.length, 25);
+    assert.equal(inventory.repositories.length, 26);
     validatePolicy(policy);
     validateRequiredChecks(policy, inventory);
     assert.deepEqual(Object.keys(policy.required_checks_by_repository), [
@@ -62,6 +63,7 @@ describe('Merge-queue review contracts', () => {
       'livingproof-unitree-g1',
       'livingproof-unitree-go1',
       'livingproof-worlds',
+      'pypi-action',
       'release-action',
       'robot-capability-specs',
       'website',
