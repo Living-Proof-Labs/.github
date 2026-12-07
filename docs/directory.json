@@ -9,18 +9,6 @@
       "scope": "Command entry point and installed plugins"
     },
     {
-      "repository": "capability-verifier",
-      "title": "Capability verifier",
-      "url": "https://docs.livingprooflabs.com/capability-verifier/",
-      "scope": "Execution, portable evidence and grading (the grading authority)"
-    },
-    {
-      "repository": "livingproof-capability-report",
-      "title": "Capability reporter",
-      "url": "https://docs.livingprooflabs.com/livingproof-capability-report/",
-      "scope": "Bundle validation and reports that render the verifier's stored grades"
-    },
-    {
       "repository": "robot-capability-specs",
       "title": "Robot capability specifications",
       "url": "https://docs.livingprooflabs.com/robot-capability-specs/",
@@ -97,12 +85,6 @@
       "title": "Gazebo simulator",
       "url": "https://docs.livingprooflabs.com/livingproof-sim-gazebo/",
       "scope": "Simulator project; robot verification support unfinished"
-    },
-    {
-      "repository": "verification-reports-action",
-      "title": "Verification reports action",
-      "url": "https://docs.livingprooflabs.com/verification-reports-action/",
-      "scope": "Reusable GitHub Action that runs robot capability verification and produces a traceable report"
     }
   ],
   "projects": [
@@ -110,11 +92,6 @@
       "repository": "robot-capability-specs",
       "title": "Robot capability specifications",
       "summary": "Capability specifications and the robot manifest schema"
-    },
-    {
-      "repository": "capability-verifier",
-      "title": "Capability verifier",
-      "summary": "Runs trials, keeps evidence and grades it"
     },
     {
       "repository": "livingproof-evaluator",
@@ -135,16 +112,6 @@
       "repository": "livingproof-evaluator-scenario",
       "title": "Scenario evaluator",
       "summary": "Deterministic per-trial results from observation JSON at v1.2.1. Gherkin vocabulary, MCAP reading, and bindings remain unfinished"
-    },
-    {
-      "repository": "livingproof-capability-report",
-      "title": "Capability report",
-      "summary": "Renders the verifier's stored grades"
-    },
-    {
-      "repository": "verification-reports-action",
-      "title": "Verification reports action",
-      "summary": "Reusable GitHub Action that runs robot capability verification and produces a traceable report"
     },
     {
       "repository": "livingproof",
@@ -222,6 +189,41 @@
         "label": "Website",
         "url": "https://livingprooflabs.com/"
       }
+    },
+    {
+      "repository": "livingproof-verifier",
+      "title": "Living Proof Verifier",
+      "summary": "Produces verification results and evidence."
+    },
+    {
+      "repository": "livingproof-reporter",
+      "title": "Living Proof Reporter",
+      "summary": "Displays stored results in a browser."
+    },
+    {
+      "repository": "livingproof-results",
+      "title": "Living Proof Results",
+      "summary": "Defines the result format and storage interface."
+    },
+    {
+      "repository": "livingproof-results-github-actions",
+      "title": "GitHub Actions results storage",
+      "summary": "Stores and retrieves results as GitHub Actions artifacts."
+    },
+    {
+      "repository": "verify-action",
+      "title": "Verify Action",
+      "summary": "Runs verification in GitHub Actions."
+    },
+    {
+      "repository": "report-action",
+      "title": "Report Action",
+      "summary": "Publishes reports from stored verification results."
+    },
+    {
+      "repository": "release-action",
+      "title": "Release Action",
+      "summary": "Versions, tags, and creates GitHub releases."
     }
   ]
 }

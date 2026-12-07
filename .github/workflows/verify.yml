@@ -25,7 +25,14 @@ jobs:
           version: '3.54.0'
       - run: task setup
       - run: task verify
-      - name: Check live manual URLs and archived status
+      # PRs validate their directory, not whether other projects have deployed.
+      - name: Check live manual URLs and archived status on proposed changes
+        if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+        run: task docs:check:live -- --directory-only
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: Check live directory and deployed manual versions
+        if: github.event_name != 'pull_request' && github.event_name != 'merge_group'
         run: task docs:check:live
         env:
           GH_TOKEN: ${{ github.token }}

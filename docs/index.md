@@ -194,13 +194,10 @@ fresh clone to a rendered report. Then find the project for your part of the wor
 | Project | Description | Repository | Manual |
 | --- | --- | --- | --- |
 | Robot capability specifications | Write or review capability requirements, conditions and acceptance criteria, plus the robot manifest schema. | [robot-capability-specs](https://github.com/Living-Proof-Labs/robot-capability-specs) | [Manual](https://docs.livingprooflabs.com/robot-capability-specs/) |
-| Capability verifier | Runs trials, keeps portable evidence and grades it. | [capability-verifier](https://github.com/Living-Proof-Labs/capability-verifier) | [Manual](https://docs.livingprooflabs.com/capability-verifier/) |
 | Evaluator contract | Shared contract definitions at v1.0.0 (`schema/defs.schema.json`). Observable vocabulary and observation bindings remain design work. | [livingproof-evaluator](https://github.com/Living-Proof-Labs/livingproof-evaluator) | [Manual](https://docs.livingprooflabs.com/livingproof-evaluator/) |
 | Health evaluator | Planned robot health evaluation; repository bootstrap in progress, implementation not yet published. | [livingproof-evaluator-health](https://github.com/Living-Proof-Labs/livingproof-evaluator-health) | [Manual](https://docs.livingprooflabs.com/livingproof-evaluator-health/) |
 | Run evaluator | Planned evaluation of run infrastructure and evidence suitability for judging the robot; implementation not yet published. | [livingproof-evaluator-run](https://github.com/Living-Proof-Labs/livingproof-evaluator-run) | [Manual](https://docs.livingprooflabs.com/livingproof-evaluator-run/) |
 | Scenario evaluator | Deterministic per-trial results from observation JSON at v1.2.1. Records observation, manifest, and graded-threshold digests. Gherkin vocabulary, MCAP reading, and bindings remain unfinished. | [livingproof-evaluator-scenario](https://github.com/Living-Proof-Labs/livingproof-evaluator-scenario) | [Manual](https://docs.livingprooflabs.com/livingproof-evaluator-scenario/) |
-| Capability reporter | Validates evidence bundles and renders the verifier's stored grades as JSON, HTML and CSV reports. | [livingproof-capability-report](https://github.com/Living-Proof-Labs/livingproof-capability-report) | [Manual](https://docs.livingprooflabs.com/livingproof-capability-report/) |
-| Verification reports action | Reusable GitHub Action that runs robot capability verification and produces a traceable report. | [verification-reports-action](https://github.com/Living-Proof-Labs/verification-reports-action) | [Manual](https://docs.livingprooflabs.com/verification-reports-action/) |
 | LivingProof | The command-line entry point and its installed plugins. | [livingproof](https://github.com/Living-Proof-Labs/livingproof) | [Manual](https://docs.livingprooflabs.com/livingproof/) |
 | Health observation | Time-indexed robot wellness and health observation plugin. | [livingproof-health](https://github.com/Living-Proof-Labs/livingproof-health) | Not yet published |
 | Common library | Shared version and provenance utilities. | [livingproof-common](https://github.com/Living-Proof-Labs/livingproof-common) | [Manual](https://docs.livingprooflabs.com/livingproof-common/) |
@@ -214,6 +211,13 @@ fresh clone to a rendered report. Then find the project for your part of the wor
 | Organization directory | This documentation source and the repository inventory. | [.github](https://github.com/Living-Proof-Labs/.github) | [This site](https://docs.livingprooflabs.com/) |
 | Documentation site publisher | Builds and deploys docs.livingprooflabs.com. | [living-proof-labs.github.io](https://github.com/Living-Proof-Labs/living-proof-labs.github.io) | [Maintainer guide](https://github.com/Living-Proof-Labs/living-proof-labs.github.io/blob/main/README.md) |
 | Website | The Living Proof Labs website. | [website](https://github.com/Living-Proof-Labs/website) | [Website](https://livingprooflabs.com/) |
+| Living Proof Verifier | Produces verification results and evidence. | [livingproof-verifier](https://github.com/Living-Proof-Labs/livingproof-verifier) | Not yet published |
+| Living Proof Reporter | Displays stored results in a browser. | [livingproof-reporter](https://github.com/Living-Proof-Labs/livingproof-reporter) | Not yet published |
+| Living Proof Results | Defines the result format and storage interface. | [livingproof-results](https://github.com/Living-Proof-Labs/livingproof-results) | Not yet published |
+| GitHub Actions results storage | Stores and retrieves results as GitHub Actions artifacts. | [livingproof-results-github-actions](https://github.com/Living-Proof-Labs/livingproof-results-github-actions) | Not yet published |
+| Verify Action | Runs verification in GitHub Actions. | [verify-action](https://github.com/Living-Proof-Labs/verify-action) | Not yet published |
+| Report Action | Publishes reports from stored verification results. | [report-action](https://github.com/Living-Proof-Labs/report-action) | Not yet published |
+| Release Action | Versions, tags, and creates GitHub releases. | [release-action](https://github.com/Living-Proof-Labs/release-action) | Not yet published |
 
 Archived reference: [unitree-foxglove-sdk](https://github.com/Living-Proof-Labs/unitree-foxglove-sdk),
 a robot visualization example, remains available for historical reference.

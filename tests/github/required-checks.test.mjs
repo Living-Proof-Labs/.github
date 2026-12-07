@@ -316,7 +316,7 @@ describe('Strict queued required-check candidate', () => {
   // repository was archived) keeps strict queued enrollment covered on a registered repository.
   const repo = 'livingproof-worlds';
   // Repositories enrolled on 29 November 2026 with their always-running merge_group completeness gate.
-  const GATED = ['capability-verifier', 'collaboration-guidelines', 'living-proof-labs.github.io', 'livingproof', 'livingproof-capability-report', 'livingproof-common', 'livingproof-evaluator', 'livingproof-evaluator-run', 'livingproof-evaluator-scenario', 'livingproof-sim-mujoco', 'livingproof-worlds', 'robot-capability-specs', 'website'];
+  const GATED = ['release-action', 'collaboration-guidelines', 'living-proof-labs.github.io', 'livingproof', 'livingproof-common', 'livingproof-evaluator', 'livingproof-evaluator-run', 'livingproof-evaluator-scenario', 'livingproof-sim-mujoco', 'livingproof-worlds', 'robot-capability-specs', 'website'];
   const enrolled = JSON.parse(readFileSync(new URL('../../config/github/repository-policy.json', import.meta.url)));
   // The candidate is judged against the policy as it was before this repository was enrolled.
   const active = structuredClone(enrolled);
@@ -331,7 +331,7 @@ describe('Strict queued required-check candidate', () => {
       [{ context: 'Gazebo verification gate', integration_id: 15368 }],
     );
     assert.deepEqual(enrolled.required_checks_by_repository[repo].required_status_checks, [{ context: 'Repository verification gate', integration_id: 15368 }]);
-    assert.deepEqual(Object.keys(enrolled.required_checks_by_repository).sort(), ['.github', ...GATED, 'livingproof-booster-t1', 'livingproof-sim-gazebo', 'livingproof-unitree-g1', 'livingproof-unitree-go1', 'verification-reports-action'].sort());
+    assert.deepEqual(Object.keys(enrolled.required_checks_by_repository).sort(), ['.github', ...GATED, 'livingproof-booster-t1', 'livingproof-sim-gazebo', 'livingproof-unitree-g1', 'livingproof-unitree-go1'].sort());
     assert.deepEqual(proposal[repo].required_status_checks.map(c => c.context), ['checks', 'bundle-release-engine', 'renovate', 'verification']);
     validateRequiredChecks(candidate(), fleet);
   });
