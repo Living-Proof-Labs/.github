@@ -37,7 +37,10 @@ export async function annotatePypi(text, policy, inventory, reader, requireCompl
   let differences = Number(matches[0][1]);
   const retained=receiptContext ? receiptPlans(receiptContext.receipt,policy,inventory,receiptContext.context,receiptContext.readSource) : null;
   if (previewNames.some(n=>!policy.pypi_environments?.includes(n))) throw Error('Invalid preview scope');
-  if (!retained && previewNames.length) await reader.requireBudget(3 * previewNames.length + 4);
+  // Read-only audit: repository, first environment page, and one branch-policy
+  // page per target. Extra pagination may fail on quota, but cannot cause writes.
+  const perRepositoryReads = 3;
+  if (!retained && previewNames.length) await reader.requireBudget(perRepositoryReads * previewNames.length);
   const lines = [], seen = new Set();
   for (const line of text.split('\n')) {
     lines.push(line);
