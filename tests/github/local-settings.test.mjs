@@ -15,7 +15,7 @@ const baselinePolicy = JSON.parse(readFileSync(new URL('./fixtures/reconciliatio
 const baseline = JSON.parse(readFileSync(new URL('./fixtures/settings-migration-plans.json', import.meta.url)));
 describe('Local settings ownership', () => {
 // The migration evidence predates Health, verification-reports-action and livingproof-evaluator-health and still includes the now-archived repositories.
-const baselineInventory = { owner: inventory.owner, repositories: [
+const baselineInventory = { schema_version: 1, owner: inventory.owner, repositories: [
   '.github',
   'capability-verifier',
   'collaboration-guidelines',

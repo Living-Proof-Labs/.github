@@ -275,7 +275,21 @@ const releaseCheck = (world) => checkLiveReleases(ROOT, { fetchImpl: world.fetch
 const REPO = 'livingproof-evaluator';
 
 test('only manuals under docs.livingprooflabs.com/<repository>/ are paired with a repository', () => {
-  assert.ok(REPOS.length >= 15);
+  const dir = copyDocs();
+  const index = path.join(dir, 'docs/index.md');
+  const row = (name, gitHubRepo, manualUrl) =>
+    `| ${name} | Fixture | [${gitHubRepo}](https://github.com/Living-Proof-Labs/${gitHubRepo}) | [Manual](${manualUrl}) |`;
+  writeFileSync(index, readFileSync(index, 'utf8').replace('| Website |', [
+    row('Matching manual', 'paired-test', 'https://docs.livingprooflabs.com/paired-test/'),
+    row('Wrong host', 'wrong-host-test', 'https://example.com/wrong-host-test/'),
+    row('Wrong path', 'wrong-path-test', 'https://docs.livingprooflabs.com/not-a-directory-repo/'),
+    '| Website |',
+  ].join('\n')));
+  const targets = manualTargets(dir);
+  assert.ok(targets.some(({ repo, url }) => repo === 'paired-test' && url === 'https://docs.livingprooflabs.com/paired-test/'));
+  for (const repo of ['wrong-host-test', 'wrong-path-test', 'not-a-directory-repo']) {
+    assert.ok(!targets.some((target) => target.repo === repo));
+  }
   assert.ok(REPOS.includes('livingproof-sim-mujoco'));
   assert.ok(!REPOS.includes('livingproof'.concat('.github.io')));
   assert.equal(new Set(REPOS).size, REPOS.length);
