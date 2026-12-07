@@ -159,6 +159,13 @@
       "strict_required_status_checks_policy": false,
       "do_not_enforce_on_create": false
     },
+    "pypi-action": {
+      "required_status_checks": [
+        { "context": "Repository verification gate", "integration_id": 15368 }
+      ],
+      "strict_required_status_checks_policy": false,
+      "do_not_enforce_on_create": false
+    },
     "release-action": {
       "required_status_checks": [
         { "context": "Repository verification gate", "integration_id": 15368 }
