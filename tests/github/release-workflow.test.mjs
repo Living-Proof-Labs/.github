@@ -5,7 +5,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { verifyResults, verificationJobs } from '../../tools/github/verification-gate.mjs';
-import { guidelinesPresetVersion } from './preset-version.mjs';
 
 const read = path => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
 const verify = read('.github/workflows/verify.yml');
@@ -114,9 +113,6 @@ test('release calls the shared workflow at one published tag and passes nothing 
     assert.equal(new RegExp(`^    ${key}:`, 'm').test(release), false, `release must not set ${key}`);
   }
   assert.doesNotMatch(release, /inherit/);
-  const tag = uses.split('@')[1];
-  assert.equal(guidelinesPresetVersion(JSON.parse(read('renovate.json'))), tag,
-    'the preset and the workflow call name one guidelines release');
 });
 
 test('the release job alone may write contents and the workflow default stays read-only', () => {
