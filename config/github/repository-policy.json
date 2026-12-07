@@ -68,13 +68,6 @@
       "strict_required_status_checks_policy": false,
       "do_not_enforce_on_create": false
     },
-    "capability-verifier": {
-      "required_status_checks": [
-        { "context": "Repository verification gate", "integration_id": 15368 }
-      ],
-      "strict_required_status_checks_policy": false,
-      "do_not_enforce_on_create": false
-    },
     "collaboration-guidelines": {
       "required_status_checks": [
         { "context": "Repository verification gate", "integration_id": 15368 }
@@ -99,13 +92,6 @@
     "livingproof-booster-t1": {
       "required_status_checks": [
         { "context": "Robot verification gate", "integration_id": 15368 }
-      ],
-      "strict_required_status_checks_policy": false,
-      "do_not_enforce_on_create": false
-    },
-    "livingproof-capability-report": {
-      "required_status_checks": [
-        { "context": "Repository verification gate", "integration_id": 15368 }
       ],
       "strict_required_status_checks_policy": false,
       "do_not_enforce_on_create": false
@@ -173,14 +159,14 @@
       "strict_required_status_checks_policy": false,
       "do_not_enforce_on_create": false
     },
-    "robot-capability-specs": {
+    "release-action": {
       "required_status_checks": [
         { "context": "Repository verification gate", "integration_id": 15368 }
       ],
       "strict_required_status_checks_policy": false,
       "do_not_enforce_on_create": false
     },
-    "verification-reports-action": {
+    "robot-capability-specs": {
       "required_status_checks": [
         { "context": "Repository verification gate", "integration_id": 15368 }
       ],
@@ -197,15 +183,6 @@
   },
   "merge_queue_by_repository": {
     ".github": {
-      "check_response_timeout_minutes": 60,
-      "grouping_strategy": "ALLGREEN",
-      "max_entries_to_build": 5,
-      "max_entries_to_merge": 5,
-      "merge_method": "MERGE",
-      "min_entries_to_merge": 0,
-      "min_entries_to_merge_wait_minutes": 0
-    },
-    "capability-verifier": {
       "check_response_timeout_minutes": 60,
       "grouping_strategy": "ALLGREEN",
       "max_entries_to_build": 5,
@@ -242,15 +219,6 @@
       "min_entries_to_merge_wait_minutes": 0
     },
     "livingproof-booster-t1": {
-      "check_response_timeout_minutes": 60,
-      "grouping_strategy": "ALLGREEN",
-      "max_entries_to_build": 5,
-      "max_entries_to_merge": 5,
-      "merge_method": "MERGE",
-      "min_entries_to_merge": 0,
-      "min_entries_to_merge_wait_minutes": 0
-    },
-    "livingproof-capability-report": {
       "check_response_timeout_minutes": 60,
       "grouping_strategy": "ALLGREEN",
       "max_entries_to_build": 5,
@@ -313,6 +281,33 @@
       "min_entries_to_merge": 0,
       "min_entries_to_merge_wait_minutes": 0
     },
+    "livingproof-reporter": {
+      "check_response_timeout_minutes": 60,
+      "grouping_strategy": "ALLGREEN",
+      "max_entries_to_build": 5,
+      "max_entries_to_merge": 5,
+      "merge_method": "MERGE",
+      "min_entries_to_merge": 0,
+      "min_entries_to_merge_wait_minutes": 0
+    },
+    "livingproof-results": {
+      "check_response_timeout_minutes": 60,
+      "grouping_strategy": "ALLGREEN",
+      "max_entries_to_build": 5,
+      "max_entries_to_merge": 5,
+      "merge_method": "MERGE",
+      "min_entries_to_merge": 0,
+      "min_entries_to_merge_wait_minutes": 0
+    },
+    "livingproof-results-github-actions": {
+      "check_response_timeout_minutes": 60,
+      "grouping_strategy": "ALLGREEN",
+      "max_entries_to_build": 5,
+      "max_entries_to_merge": 5,
+      "merge_method": "MERGE",
+      "min_entries_to_merge": 0,
+      "min_entries_to_merge_wait_minutes": 0
+    },
     "livingproof-sim-gazebo": {
       "check_response_timeout_minutes": 60,
       "grouping_strategy": "ALLGREEN",
@@ -349,7 +344,34 @@
       "min_entries_to_merge": 0,
       "min_entries_to_merge_wait_minutes": 0
     },
+    "livingproof-verifier": {
+      "check_response_timeout_minutes": 60,
+      "grouping_strategy": "ALLGREEN",
+      "max_entries_to_build": 5,
+      "max_entries_to_merge": 5,
+      "merge_method": "MERGE",
+      "min_entries_to_merge": 0,
+      "min_entries_to_merge_wait_minutes": 0
+    },
     "livingproof-worlds": {
+      "check_response_timeout_minutes": 60,
+      "grouping_strategy": "ALLGREEN",
+      "max_entries_to_build": 5,
+      "max_entries_to_merge": 5,
+      "merge_method": "MERGE",
+      "min_entries_to_merge": 0,
+      "min_entries_to_merge_wait_minutes": 0
+    },
+    "release-action": {
+      "check_response_timeout_minutes": 60,
+      "grouping_strategy": "ALLGREEN",
+      "max_entries_to_build": 5,
+      "max_entries_to_merge": 5,
+      "merge_method": "MERGE",
+      "min_entries_to_merge": 0,
+      "min_entries_to_merge_wait_minutes": 0
+    },
+    "report-action": {
       "check_response_timeout_minutes": 60,
       "grouping_strategy": "ALLGREEN",
       "max_entries_to_build": 5,
@@ -367,7 +389,7 @@
       "min_entries_to_merge": 0,
       "min_entries_to_merge_wait_minutes": 0
     },
-    "verification-reports-action": {
+    "verify-action": {
       "check_response_timeout_minutes": 60,
       "grouping_strategy": "ALLGREEN",
       "max_entries_to_build": 5,
@@ -387,10 +409,8 @@
     }
   },
   "pypi_environments": [
-    "capability-verifier",
     "livingproof",
     "livingproof-booster-t1",
-    "livingproof-capability-report",
     "livingproof-common",
     "livingproof-evaluator",
     "livingproof-evaluator-health",

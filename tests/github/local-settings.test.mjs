@@ -15,10 +15,27 @@ const baselinePolicy = JSON.parse(readFileSync(new URL('./fixtures/reconciliatio
 const baseline = JSON.parse(readFileSync(new URL('./fixtures/settings-migration-plans.json', import.meta.url)));
 describe('Local settings ownership', () => {
 // The migration evidence predates Health, verification-reports-action and livingproof-evaluator-health and still includes the now-archived repositories.
-const baselineInventory = { ...inventory, repositories: [
-  ...inventory.repositories.filter(name => name !== 'livingproof-evaluator-health' && name !== 'livingproof-health' && name !== 'verification-reports-action' && name !== 'website')
-    .flatMap(name => name === 'livingproof-unitree-go1' ? [name, 'livingproof-verification'] : [name]),
-  'unitree-foxglove-sdk', 'website',
+const baselineInventory = { owner: inventory.owner, repositories: [
+  '.github',
+  'capability-verifier',
+  'collaboration-guidelines',
+  'living-proof-labs.github.io',
+  'livingproof',
+  'livingproof-booster-t1',
+  'livingproof-capability-report',
+  'livingproof-common',
+  'livingproof-evaluator',
+  'livingproof-evaluator-run',
+  'livingproof-evaluator-scenario',
+  'livingproof-sim-gazebo',
+  'livingproof-sim-mujoco',
+  'livingproof-unitree-g1',
+  'livingproof-unitree-go1',
+  'livingproof-verification',
+  'livingproof-worlds',
+  'robot-capability-specs',
+  'unitree-foxglove-sdk',
+  'website',
 ] };
 for (const mode of ['compliant', 'drift']) test(`local policy preserves old complete ${mode} plans for every pre-health registered repository`, async () => {
   const report = await runInventory({ api: fixtureApi(mode, baselinePolicy, baselineInventory), inventory: baselineInventory, policy: baselinePolicy, revision: 'a'.repeat(40), dryRun: true });
@@ -60,14 +77,11 @@ describe('Selected required-check enrollment', () => {
     }, ...Object.fromEntries(['livingproof-booster-t1','livingproof-unitree-g1','livingproof-unitree-go1'].map(name => [name, {
       required_status_checks: [{ context: 'Robot verification gate', integration_id: 15368 }],
       strict_required_status_checks_policy: false, do_not_enforce_on_create: false
-    }])), ...Object.fromEntries(['capability-verifier','collaboration-guidelines','living-proof-labs.github.io','livingproof','livingproof-capability-report','livingproof-common','livingproof-evaluator','livingproof-evaluator-run','livingproof-evaluator-scenario','livingproof-sim-mujoco','livingproof-worlds','robot-capability-specs','website'].map(name => [name, {
+    }])), ...Object.fromEntries(['release-action','collaboration-guidelines','living-proof-labs.github.io','livingproof','livingproof-common','livingproof-evaluator','livingproof-evaluator-run','livingproof-evaluator-scenario','livingproof-sim-mujoco','livingproof-worlds','robot-capability-specs','website'].map(name => [name, {
       required_status_checks: [{ context: 'Repository verification gate', integration_id: 15368 }],
       strict_required_status_checks_policy: false, do_not_enforce_on_create: false
     }])), 'livingproof-sim-gazebo': {
       required_status_checks: [{ context: 'Gazebo verification gate', integration_id: 15368 }],
-      strict_required_status_checks_policy: false, do_not_enforce_on_create: false
-    }, 'verification-reports-action': {
-      required_status_checks: [{ context: 'Repository verification gate', integration_id: 15368 }],
       strict_required_status_checks_policy: false, do_not_enforce_on_create: false
     } });
     assert.deepEqual(merge_queue_by_repository, Object.fromEntries(inventory.repositories.map(name => [name, {

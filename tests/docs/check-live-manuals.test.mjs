@@ -32,13 +32,17 @@ function mockFetch({ archivedRepos = new Set(), statusByUrl = new Map() } = {}) 
   };
 }
 
-test('collects verification-reports-action and livingproof-evaluator-health and excludes livingproof-verification', () => {
+test('collects livingproof-common and livingproof-evaluator-health and excludes livingproof-verification', () => {
   const { repos, manualUrls } = collectDirectoryTargets(ROOT);
   assert.ok(repos.includes('livingproof-evaluator-health'));
-  assert.ok(repos.includes('verification-reports-action'));
+  assert.ok(repos.includes('livingproof-common'));
   assert.ok(!repos.includes('livingproof-verification'));
+  for (const retired of ['capability-verifier', 'livingproof-capability-report', 'verification-reports-action']) {
+    assert.ok(!repos.includes(retired));
+    assert.ok(!manualUrls.includes(`https://docs.livingprooflabs.com/${retired}/`));
+  }
   assert.ok(manualUrls.includes('https://docs.livingprooflabs.com/livingproof-evaluator-health/'));
-  assert.ok(manualUrls.includes('https://docs.livingprooflabs.com/verification-reports-action/'));
+  assert.ok(manualUrls.includes('https://docs.livingprooflabs.com/livingproof-common/'));
   assert.ok(!manualUrls.includes('https://docs.livingprooflabs.com/livingproof-verification/'));
 });
 
@@ -67,11 +71,11 @@ test('fails when an archived repository is listed in the directory', async () =>
 test('fails when a listed manual URL returns 404', async () => {
   const result = await checkLiveManuals(ROOT, {
     fetchImpl: mockFetch({
-      statusByUrl: new Map([['https://docs.livingprooflabs.com/verification-reports-action/', 404]]),
+      statusByUrl: new Map([['https://docs.livingprooflabs.com/livingproof-common/', 404]]),
     }),
     token: '',
   });
-  assert.ok(result.errors.some((e) => e.includes('https://docs.livingprooflabs.com/verification-reports-action/: HTTP 404')));
+  assert.ok(result.errors.some((e) => e.includes('https://docs.livingprooflabs.com/livingproof-common/: HTTP 404')));
 });
 
 test('falls back to GET when HEAD returns 405', async () => {
@@ -81,14 +85,14 @@ test('falls back to GET when HEAD returns 405', async () => {
     if (url.includes('/repos/Living-Proof-Labs/')) {
       return { ok: true, status: 200, json: async () => ({ archived: false }) };
     }
-    if (init.method === 'HEAD' && url === 'https://docs.livingprooflabs.com/verification-reports-action/') {
+    if (init.method === 'HEAD' && url === 'https://docs.livingprooflabs.com/livingproof-common/') {
       return { ok: false, status: 405 };
     }
     return { ok: true, status: 200 };
   };
   const result = await checkLiveManuals(ROOT, { fetchImpl, token: '' });
   assert.deepEqual(result.errors, []);
-  assert.ok(calls.some((c) => c.method === 'GET' && c.url === 'https://docs.livingprooflabs.com/verification-reports-action/'));
+  assert.ok(calls.some((c) => c.method === 'GET' && c.url === 'https://docs.livingprooflabs.com/livingproof-common/'));
 });
 
 function counting(statusFor) {
@@ -108,7 +112,7 @@ function counting(statusFor) {
   return { fetchImpl, calls, methods };
 }
 
-const MANUAL = 'https://docs.livingprooflabs.com/verification-reports-action/';
+const MANUAL = 'https://docs.livingprooflabs.com/livingproof-common/';
 
 test('a transient 5xx or network failure on a manual URL is retried once', async () => {
   for (const first of [503, 'throw']) {
@@ -151,7 +155,7 @@ test('a HEAD 503 with a failing GET reports the GET status', async () => {
 test('a GitHub API 5xx for a listed repository is retried once', async () => {
   let hits = 0;
   const fetchImpl = async (url) => {
-    if (url.endsWith('/repos/Living-Proof-Labs/verification-reports-action')) {
+    if (url.endsWith('/repos/Living-Proof-Labs/livingproof-common')) {
       hits += 1;
       return hits === 1
         ? { ok: false, status: 502 }
@@ -165,14 +169,14 @@ test('a GitHub API 5xx for a listed repository is retried once', async () => {
   assert.equal(hits, 2);
 });
 
-const API = 'https://api.github.com/repos/Living-Proof-Labs/verification-reports-action';
+const API = 'https://api.github.com/repos/Living-Proof-Labs/livingproof-common';
 
 function apiCounting(statusFor) {
   const calls = new Map();
   const fetchImpl = async (url) => {
     const n = (calls.get(url) || 0) + 1;
     calls.set(url, n);
-    if (url.endsWith('/repos/Living-Proof-Labs/verification-reports-action')) {
+    if (url.endsWith('/repos/Living-Proof-Labs/livingproof-common')) {
       const status = statusFor(n);
       if (status === 'throw') throw new Error('socket hang up');
       if (status === 200) return { ok: true, status: 200, json: async () => ({ archived: false }) };
@@ -196,7 +200,7 @@ test('a 4xx on a manual URL or the GitHub API is not retried', async () => {
     const result = await checkLiveManuals(ROOT, { fetchImpl, token: '' });
     assert.deepEqual(
       result.errors,
-      [`Living-Proof-Labs/verification-reports-action: GitHub API returned HTTP ${status}`],
+      [`Living-Proof-Labs/livingproof-common: GitHub API returned HTTP ${status}`],
       `api ${status}`,
     );
     assert.equal(calls.get(API), 1, `api ${status}`);
@@ -216,8 +220,8 @@ test('a persistent 5xx or network failure on the GitHub API is reported', async 
     const result = await checkLiveManuals(ROOT, { fetchImpl, token: '' });
     const expected =
       first === 'throw'
-        ? 'Living-Proof-Labs/verification-reports-action: GitHub API check failed (socket hang up)'
-        : 'Living-Proof-Labs/verification-reports-action: GitHub API returned HTTP 502';
+        ? 'Living-Proof-Labs/livingproof-common: GitHub API check failed (socket hang up)'
+        : 'Living-Proof-Labs/livingproof-common: GitHub API returned HTTP 502';
     assert.deepEqual(result.errors, [expected], String(first));
     assert.equal(calls.get(API), 2, String(first));
   }
