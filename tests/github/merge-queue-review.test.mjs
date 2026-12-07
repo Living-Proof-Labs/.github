@@ -19,38 +19,40 @@ describe('Merge-queue review contracts', () => {
   test('desired policy enrolls canonical queues and only selected verification contracts', () => {
     assert.deepEqual(inventory.repositories, [
       '.github',
-      'capability-verifier',
       'collaboration-guidelines',
       'living-proof-labs.github.io',
       'livingproof',
       'livingproof-booster-t1',
-      'livingproof-capability-report',
       'livingproof-common',
       'livingproof-evaluator',
       'livingproof-evaluator-health',
       'livingproof-evaluator-run',
       'livingproof-evaluator-scenario',
       'livingproof-health',
+      'livingproof-reporter',
+      'livingproof-results',
+      'livingproof-results-github-actions',
       'livingproof-sim-gazebo',
       'livingproof-sim-mujoco',
       'livingproof-unitree-g1',
       'livingproof-unitree-go1',
+      'livingproof-verifier',
       'livingproof-worlds',
+      'release-action',
+      'report-action',
       'robot-capability-specs',
-      'verification-reports-action',
+      'verify-action',
       'website',
     ]);
-    assert.equal(inventory.repositories.length, 21);
+    assert.equal(inventory.repositories.length, 25);
     validatePolicy(policy);
     validateRequiredChecks(policy, inventory);
     assert.deepEqual(Object.keys(policy.required_checks_by_repository), [
       '.github',
-      'capability-verifier',
       'collaboration-guidelines',
       'living-proof-labs.github.io',
       'livingproof',
       'livingproof-booster-t1',
-      'livingproof-capability-report',
       'livingproof-common',
       'livingproof-evaluator',
       'livingproof-evaluator-run',
@@ -60,8 +62,8 @@ describe('Merge-queue review contracts', () => {
       'livingproof-unitree-g1',
       'livingproof-unitree-go1',
       'livingproof-worlds',
+      'release-action',
       'robot-capability-specs',
-      'verification-reports-action',
       'website',
     ]);
     assert.deepEqual(Object.keys(policy.merge_queue_by_repository), inventory.repositories);
@@ -101,6 +103,12 @@ describe('Merge-queue review contracts', () => {
     // these repositories stay unenrolled until a completeness gate exists there.
     // Every other queued repository is enrolled with its always-running gate.
     const pendingGate = {
+      'livingproof-reporter': 'verification workflow not yet published',
+      'livingproof-results': 'verification workflow not yet published',
+      'livingproof-results-github-actions': 'verification workflow not yet published',
+      'livingproof-verifier': 'verification workflow not yet published',
+      'report-action': 'verification workflow not yet published',
+      'verify-action': 'verification workflow not yet published',
       // Left to Keel: the Health repositories are owned by the Health area.
       'livingproof-evaluator-health': 'left to Keel: merge_group workflows exist, but no always-running completeness gate',
       'livingproof-health': 'left to Keel: no merge_group trigger and no completeness gate',

@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { checkLiveManuals } from '../../tools/docs/check-live-manuals.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const MANUAL = 'https://docs.livingprooflabs.com/verification-reports-action/';
+const MANUAL = 'https://docs.livingprooflabs.com/livingproof-common/';
 
 // Path /<head>/<get>: answer HEAD with <head> and GET with <get>. A status of
 // "drop" destroys the socket; "to-<path>" redirects (302) to /<path with ~ as />.
@@ -92,7 +92,7 @@ test('real HTTP: a GET that keeps failing is reported after one retry', async ()
     const route = '503/drop';
     const result = await run(base, route);
     assert.equal(result.errors.length, 1);
-    assert.match(result.errors[0], /^https:\/\/docs\.livingprooflabs\.com\/verification-reports-action\/: request failed/);
+    assert.match(result.errors[0], /^https:\/\/docs\.livingprooflabs\.com\/livingproof-common\/: request failed/);
     assert.deepEqual(manualLog(log, route), [`HEAD /${route}`, `GET /${route}`, `GET /${route}`]);
   });
 });

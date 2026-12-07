@@ -238,8 +238,21 @@ export async function checkLiveReleases(root, options = {}) {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const root = process.argv[2] || path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+  const args = process.argv.slice(2);
+  const directoryOnly = args.includes('--directory-only');
+  const roots = args.filter(arg => arg !== '--directory-only');
+  if (roots.length > 1 || roots.some(arg => arg.startsWith('-'))) {
+    console.error('Usage: check-live-manuals.mjs [root] [--directory-only]');
+    process.exit(2);
+  }
+  const root = roots[0] || path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
   const { repos, manualUrls, errors } = await checkLiveManuals(root);
+  if (directoryOnly) {
+    for (const error of errors) console.error(error);
+    if (errors.length) process.exit(1);
+    console.log(`live directory check: ${repos.length} repositories active, ${manualUrls.length} manual URLs reachable`);
+    process.exit(0);
+  }
   const releases = await checkLiveReleases(root);
   for (const note of releases.known) console.log(`known gap: ${note}`);
   for (const note of releases.pending) console.log(`pending: ${note}`);

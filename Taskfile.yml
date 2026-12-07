@@ -21,7 +21,7 @@ tasks:
   docs:check:live:
     desc: Check that listed repositories are not archived, manual URLs resolve and each live manual is the build of its latest release (needs network)
     cmds:
-      - bash tools/with-node.sh node tools/docs/check-live-manuals.mjs
+      - bash tools/with-node.sh node tools/docs/check-live-manuals.mjs {{.CLI_ARGS}}
   test:
     desc: Test inventory and documentation validation
     cmds:

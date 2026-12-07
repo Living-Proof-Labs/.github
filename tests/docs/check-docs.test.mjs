@@ -95,8 +95,8 @@ test('a directory entry outside the inventory fails', () => {
 
 test('the homepage directory links every listed repository and manual', () => {
   const dir = copy();
-  edit(dir, 'docs/index.md', (t) => t.replace(/^(\| Capability verifier \|.*)\]\(https:\/\/docs\.livingprooflabs\.com\/capability-verifier\/\)/m, '$1](https://example.com/)'));
-  assert.ok(check(dir).some((e) => e.includes('row capability-verifier manual must be https://docs.livingprooflabs.com/capability-verifier/')));
+  edit(dir, 'docs/index.md', (t) => t.replace(/^(\| Common library \|.*)\]\(https:\/\/docs\.livingprooflabs\.com\/livingproof-common\/\)/m, '$1](https://example.com/)'));
+  assert.ok(check(dir).some((e) => e.includes('row livingproof-common manual must be https://docs.livingprooflabs.com/livingproof-common/')));
 });
 
 test('a redirect must target a published page and must not hide one', () => {
