@@ -22,6 +22,7 @@
     "livingproof-unitree-go1",
     "livingproof-verifier",
     "livingproof-worlds",
+    "pypi-action",
     "release-action",
     "report-action",
     "robot-capability-specs",
