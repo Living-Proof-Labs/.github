@@ -413,7 +413,7 @@ test('bounded activation PR preview reads only declared activation entries, no s
  const f=fixture(),inv={owner:'Living-Proof-Labs',repositories:['package','other']},p={pypi_environments:['package','other']};
  let budget;f.reader.requireBudget=async n=>{budget=n;};
  const out=await annotatePypi('Living-Proof-Labs/package\nLiving-Proof-Labs/other\n0 difference(s) found; 0 error(s).',p,inv,f.reader,true,undefined,['package']);
- assert.equal(budget,7);assert.match(out,/environment.pypi: deferred/);assert.ok(f.reads.every(p=>!p.includes('/other')));assert.equal(f.writes.length,0);
+ assert.equal(budget,3);assert.match(out,/environment.pypi: deferred/);assert.ok(f.reads.every(p=>!p.includes('/other')));assert.equal(f.writes.length,0);
 });
 
 test('one mutation cannot consume another operation allowance when prior state persists',async()=>{

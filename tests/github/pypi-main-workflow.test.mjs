@@ -36,12 +36,10 @@ test('versioned activation is bounded, one-time by diff and never broadens opera
  assert.throws(()=>activationScope(null,{...marker,repositories:[{name:'c',id:3}]},declaration));
  assert.throws(()=>activationScope(null,{...marker,operations:['delete']},declaration));
 });
-test('recovery activation names only the three remaining immutable repository identities',()=>{
- const marker=JSON.parse(readFileSync(new URL('../../config/github/pypi-activation.json',import.meta.url),'utf8'));
- assert.deepEqual(marker.repositories,[
-  {name:'livingproof-unitree-g1',id:1441484729},
-  {name:'livingproof-unitree-go1',id:1441484761},
-  {name:'robot-capability-specs',id:1431596249},
- ]);
- assert.deepEqual(marker.operations,['create-restrictive','add-main-to-restrictive-empty']);
+test('the checked-in activation only targets enrolled repositories with unique immutable IDs',()=>{
+ const readConfig=name=>JSON.parse(readFileSync(new URL(`../../config/github/${name}.json`,import.meta.url),'utf8'));
+ const marker=readConfig('pypi-activation');
+ const declaration=pypiDeclaration(readConfig('repository-policy'),readConfig('repositories'));
+ assert.deepEqual(activationScope(null,marker,declaration),marker.repositories);
+ assert.equal(activationScope(marker,marker,declaration),null);
 });

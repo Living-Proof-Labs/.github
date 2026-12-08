@@ -6,16 +6,28 @@
   ],
   "repositories": [
     {
-      "name": "livingproof-unitree-g1",
-      "id": 1441484729
+      "name": "livingproof-reporter",
+      "id": 1486313259
     },
     {
-      "name": "livingproof-unitree-go1",
-      "id": 1441484761
+      "name": "livingproof-results",
+      "id": 1486313420
     },
     {
-      "name": "robot-capability-specs",
-      "id": 1431596249
+      "name": "livingproof-results-github-actions",
+      "id": 1486313494
+    },
+    {
+      "name": "livingproof-robot",
+      "id": 1486593140
+    },
+    {
+      "name": "livingproof-sim",
+      "id": 1486593227
+    },
+    {
+      "name": "livingproof-verifier",
+      "id": 1486312935
     }
   ]
 }

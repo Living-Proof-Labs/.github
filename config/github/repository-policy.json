@@ -124,6 +124,20 @@
       "strict_required_status_checks_policy": false,
       "do_not_enforce_on_create": false
     },
+    "livingproof-robot": {
+      "required_status_checks": [
+        { "context": "Repository verification gate", "integration_id": 15368 }
+      ],
+      "strict_required_status_checks_policy": false,
+      "do_not_enforce_on_create": false
+    },
+    "livingproof-sim": {
+      "required_status_checks": [
+        { "context": "Repository verification gate", "integration_id": 15368 }
+      ],
+      "strict_required_status_checks_policy": false,
+      "do_not_enforce_on_create": false
+    },
     "livingproof-sim-gazebo": {
       "required_status_checks": [
         { "context": "Gazebo verification gate", "integration_id": 15368 }
@@ -315,6 +329,24 @@
       "min_entries_to_merge": 0,
       "min_entries_to_merge_wait_minutes": 0
     },
+    "livingproof-robot": {
+      "check_response_timeout_minutes": 60,
+      "grouping_strategy": "ALLGREEN",
+      "max_entries_to_build": 5,
+      "max_entries_to_merge": 5,
+      "merge_method": "MERGE",
+      "min_entries_to_merge": 0,
+      "min_entries_to_merge_wait_minutes": 0
+    },
+    "livingproof-sim": {
+      "check_response_timeout_minutes": 60,
+      "grouping_strategy": "ALLGREEN",
+      "max_entries_to_build": 5,
+      "max_entries_to_merge": 5,
+      "merge_method": "MERGE",
+      "min_entries_to_merge": 0,
+      "min_entries_to_merge_wait_minutes": 0
+    },
     "livingproof-sim-gazebo": {
       "check_response_timeout_minutes": 60,
       "grouping_strategy": "ALLGREEN",
@@ -433,10 +465,16 @@
     "livingproof-evaluator-run",
     "livingproof-evaluator-scenario",
     "livingproof-health",
+    "livingproof-reporter",
+    "livingproof-results",
+    "livingproof-results-github-actions",
+    "livingproof-robot",
+    "livingproof-sim",
     "livingproof-sim-gazebo",
     "livingproof-sim-mujoco",
     "livingproof-unitree-g1",
     "livingproof-unitree-go1",
+    "livingproof-verifier",
     "robot-capability-specs"
   ]
 }
