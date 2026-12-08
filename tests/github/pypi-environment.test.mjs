@@ -448,14 +448,25 @@ test('requireBudget reads the authenticated rate_limit', async () => {
   const short = publicEnvironmentReader(async () => jsonResponse({ resources: { core: { remaining: 51, limit: 5000, reset: 2000000000 } } }), 'job-token');
   await assert.rejects(short.requireBudget(57), /Authenticated rate budget insufficient/);
 });
-test('with no token, the PyPI environment check is deferred, not a failure', async () => {
+test('with no token, a report that does not require a complete preview is deferred, not a failure', async () => {
   const calls = [];
   const fetchImpl = async (url) => { calls.push(String(url)); return jsonResponse({ resources: { core: { remaining: 51, limit: 60, reset: 2000000000 } } }); };
-  const out = await runPypiAudit(auditText, policy, inventory, { env: {}, fetchImpl, requireComplete: true });
+  const out = await runPypiAudit(auditText, policy, inventory, { env: {}, fetchImpl, requireComplete: false });
   assert.deepEqual(calls, []);
   assert.match(out, /environment\.pypi: deferred/);
+  assert.match(out, /no token was available/);
   assert.doesNotMatch(out, /environment\.pypi: (unknown|drift)/);
   assert.equal(decide(out, true).status, 0);
+});
+test('a required preview with no token throws instead of deferring', async () => {
+  const calls = [];
+  const fetchImpl = async (url) => { calls.push(String(url)); return jsonResponse({ resources: { core: { remaining: 5000, limit: 5000, reset: 2000000000 } } }); };
+  await assert.rejects(runPypiAudit(auditText, policy, inventory, { env: {}, fetchImpl, requireComplete: true }), /required PyPI preview refused because no token was available/);
+  assert.deepEqual(calls, []);
+});
+test('authenticated environment reads name a denied GET as authenticated', async () => {
+  await assert.rejects(publicEnvironmentReader(async () => ({ ok: false, status: 403 }), 'job-token').get('/repos/Living-Proof-Labs/package'), /Authenticated environment GET \/repos\/Living-Proof-Labs\/package: HTTP 403/);
+  await assert.rejects(publicEnvironmentReader(async () => ({ ok: false, status: 403 })).get('/repos/Living-Proof-Labs/package'), /Public environment GET \/repos\/Living-Proof-Labs\/package: HTTP 403/);
 });
 test('anonymous reads do not send an ambient job token', async () => {
   const previous = process.env.GH_TOKEN;

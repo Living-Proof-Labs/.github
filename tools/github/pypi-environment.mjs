@@ -21,10 +21,12 @@ export function validatePypi(policy, inventory) {
 }
 export const managesPypi = (policy, name) => policy.pypi_environments?.includes(name) === true;
 
-// A supplied job token authenticates every read, including rate_limit, so
-// requireBudget measures that token's core budget. Callers that omit the token
-// stay anonymous. Never treat a permission failure as absence; only a complete
-// environment list establishes absence.
+// A token argument authenticates every read, including rate_limit, so
+// requireBudget measures that token's core budget. Reconcile and apply pass
+// the App token the workflow already holds. A reader built without a token
+// stays anonymous and does not read GH_TOKEN from the environment.
+// Never treat a permission failure as absence; only a complete environment
+// list establishes absence.
 export function publicEnvironmentReader(fetchImpl = globalThis.fetch, token) {
   const headers = extra => ({ Accept: 'application/vnd.github+json', 'Cache-Control': 'no-cache', ...(token ? { Authorization: `Bearer ${token}` } : {}), ...extra });
   const budgetKind = token ? 'Authenticated' : 'Public';
@@ -46,7 +48,7 @@ export function publicEnvironmentReader(fetchImpl = globalThis.fetch, token) {
       headers: Object.fromEntries(['date', 'age', 'cache-control', 'etag', 'x-github-request-id']
         .map(name => [name, response.headers?.get(name)?.slice(0, 256)]).filter(([,value]) => value != null)) });
     if (!response.ok) {
-      const error = new Error(`Public environment GET ${resource}: HTTP ${response.status}; state unverified.`);
+      const error = new Error(`${budgetKind} environment GET ${resource}: HTTP ${response.status}; state unverified.`);
       error.status = response.status;
       throw error;
     }

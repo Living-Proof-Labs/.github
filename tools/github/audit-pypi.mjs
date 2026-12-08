@@ -89,7 +89,7 @@ function deferPypiAudit(text, policy, inventory) {
     if (!inventory.repositories.includes(name) || seen.has(name)) throw new Error('Invalid audit repository identity.');
     seen.add(name);
     if (!managesPypi(policy, name)) continue;
-    lines.push('  environment.pypi: deferred', '  environment.pypi evidence: No job token; PyPI environment check deferred');
+    lines.push('  environment.pypi: deferred', '  environment.pypi evidence: Deferred because no token was available');
   }
   if (!seen.size) throw new Error('Missing repository audit coverage.');
   return lines.join('\n');
@@ -97,10 +97,15 @@ function deferPypiAudit(text, policy, inventory) {
 
 // The settings report passes the job token (GH_TOKEN, or GITHUB_TOKEN when that
 // is the token the job already has). Reads then use the authenticated budget.
-// With neither token, the PyPI check is deferred instead of failing the report.
+// With neither token nor a receipt, a required preview throws so the gate cannot
+// pass on an all-deferred result. A report that does not require a complete
+// preview records the PyPI check as deferred.
 export async function runPypiAudit(text, policy, inventory, { env = process.env, fetchImpl = globalThis.fetch, requireComplete = false, receiptContext, previewNames } = {}) {
   const token = readJobToken(env);
-  if (!token && !receiptContext) return deferPypiAudit(text, policy, inventory);
+  if (!token && !receiptContext) {
+    if (requireComplete) throw new Error('No job token; required PyPI preview refused because no token was available.');
+    return deferPypiAudit(text, policy, inventory);
+  }
   return annotatePypi(text, policy, inventory, publicEnvironmentReader(fetchImpl, token || undefined), requireComplete, receiptContext, previewNames);
 }
 
