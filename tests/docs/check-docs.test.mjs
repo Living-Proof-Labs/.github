@@ -175,3 +175,9 @@ test('a repository listed twice in manuals or in projects fails', () => {
     );
   }
 });
+
+test('the homepage does not reference a removed live report link under the video', () => {
+  const index = readFileSync(path.join(ROOT, 'docs/index.md'), 'utf8');
+  assert.doesNotMatch(index, /live report linked under the video/i);
+});
+
