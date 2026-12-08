@@ -29,7 +29,7 @@ reconcile EVERY registered repository using the local policy. No target or scope
 checkboxes. Preview never writes. Apply requires the saved plan from this source
 revision, inventory and policy; each repository is checked again before writes.
 Declared package repositories also require pypi allowing only branch main, no tags.
-Environment reads are anonymous for validated public repositories; writes use
+Environment reads are GET-only and use the App token the job already holds; writes still use
 the existing Administration permission, never PyPI credentials or registration.
 Known general settings, sponsorships, immutable releases and Pages (including
 HTTPS) are reconciled. Repository-specific required checks and merge queues, when configured,

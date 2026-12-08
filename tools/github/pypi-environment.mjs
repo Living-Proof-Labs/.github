@@ -94,7 +94,8 @@ async function snapshotFromEnvironment(reader, base, env, options) {
     branches: branches.map(({id, name, type}) => ({id, name, type})).sort((a,b) => a.id-b.id) };
 }
 // Reserve one complete GET-only recheck per planned mutation. Write requests use
-// the existing App budget; these bounds cover anonymous reads only.
+// the existing App budget; these bounds cover the GET-only environment reads,
+// which use the caller's token when one is passed.
 export function pypiReadBudget(plans) {
   let reads = 0;
   for (const plan of plans) {
