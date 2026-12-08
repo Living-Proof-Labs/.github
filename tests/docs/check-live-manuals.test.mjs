@@ -406,6 +406,26 @@ test('a known gap is a note that links its issue, and every entry names a real i
     assert.deepEqual(result.errors, [], repo);
     assert.match(result.known[0], new RegExp(`^Living-Proof-Labs/${repo}: .*\\(known gap, tracked in ${issue}\\)$`));
   }
+  assert.ok(KNOWN_GAPS.has('livingproof-evaluator-health'));
+});
+
+test('removing the evaluator-health known gap makes a stale manual a failure again', async () => {
+  const repo = 'livingproof-evaluator-health';
+  const issue = 'https://github.com/Living-Proof-Labs/livingproof-evaluator-health/issues/45';
+  assert.equal(KNOWN_GAPS.get(repo), issue);
+  const stale = { source_commit: sha(999), package_version: '1.2.3.dev2' };
+  const noted = await releaseCheck(releaseWorld({ builds: { [repo]: stale } }));
+  assert.deepEqual(noted.errors, []);
+  assert.match(noted.known[0], new RegExp(`^Living-Proof-Labs/${repo}: .*\\(known gap, tracked in ${issue}\\)$`));
+
+  KNOWN_GAPS.delete(repo);
+  try {
+    const reverted = await releaseCheck(releaseWorld({ builds: { [repo]: stale } }));
+    assert.deepEqual(reverted.known, []);
+    assert.ok(reverted.errors.some((error) => error.startsWith(`Living-Proof-Labs/${repo}: `)), reverted.errors.join('\n'));
+  } finally {
+    KNOWN_GAPS.set(repo, issue);
+  }
 });
 
 test('the scenario manual is no longer a known gap, so a version mismatch there fails', async () => {

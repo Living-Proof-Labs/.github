@@ -126,7 +126,9 @@ const IDENTITY_FILES = ['build.json', 'provenance.json'];
 // Repositories whose manual is known to be wrong, each with the issue that fixes it.
 // The problem is reported as a note, not a failure, until the issue closes; then
 // remove the entry. Every entry must link an issue.
-export const KNOWN_GAPS = new Map([]);
+export const KNOWN_GAPS = new Map([
+  ['livingproof-evaluator-health', 'https://github.com/Living-Proof-Labs/livingproof-evaluator-health/issues/45'],
+]);
 // An in-flight deploy is not a failure for this long after the release is published.
 export const DEPLOY_GRACE_MS = 30 * 60 * 1000;
 
