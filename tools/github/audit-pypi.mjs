@@ -71,6 +71,39 @@ export async function annotatePypi(text, policy, inventory, reader, requireCompl
   if (!seen.size) throw new Error('Missing repository audit coverage.');
   return lines.join('\n').replace(matches[0][0], `${differences} difference(s) found; ${matches[0][2]} error(s).`);
 }
+
+export function readJobToken(env = process.env) {
+  return env.GH_TOKEN || env.GITHUB_TOKEN || '';
+}
+
+function deferPypiAudit(text, policy, inventory) {
+  validatePypi(policy, inventory);
+  const matches = [...text.matchAll(/^(\d+) difference\(s\) found; (\d+) error\(s\)\.$/gm)];
+  if (matches.length !== 1 || /^  environment\.pypi:/m.test(text)) throw new Error('Missing or duplicate pypi audit baseline.');
+  const lines = [], seen = new Set();
+  for (const line of text.split('\n')) {
+    lines.push(line);
+    const heading = line.match(/^Living-Proof-Labs\/([^/\s]+)$/);
+    if (!heading) continue;
+    const name = heading[1];
+    if (!inventory.repositories.includes(name) || seen.has(name)) throw new Error('Invalid audit repository identity.');
+    seen.add(name);
+    if (!managesPypi(policy, name)) continue;
+    lines.push('  environment.pypi: deferred', '  environment.pypi evidence: No job token; PyPI environment check deferred');
+  }
+  if (!seen.size) throw new Error('Missing repository audit coverage.');
+  return lines.join('\n');
+}
+
+// The settings report passes the job token (GH_TOKEN, or GITHUB_TOKEN when that
+// is the token the job already has). Reads then use the authenticated budget.
+// With neither token, the PyPI check is deferred instead of failing the report.
+export async function runPypiAudit(text, policy, inventory, { env = process.env, fetchImpl = globalThis.fetch, requireComplete = false, receiptContext, previewNames } = {}) {
+  const token = readJobToken(env);
+  if (!token && !receiptContext) return deferPypiAudit(text, policy, inventory);
+  return annotatePypi(text, policy, inventory, publicEnvironmentReader(fetchImpl, token || undefined), requireComplete, receiptContext, previewNames);
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const [policy, inventory, output] = process.argv.slice(2);
   const read = file => JSON.parse(readFileSync(file, 'utf8'));
@@ -80,5 +113,5 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     const selected=selectMode('push',readGitSource(process.env.PYPI_PREVIEW_BASE),readGitSource(process.env.GITHUB_SHA));
     if(selected.mode==='activation')previewNames=selected.entries.map(e=>e.name);
   }
-  writeFileSync(output, await annotatePypi(readFileSync(output, 'utf8'), read(policy), read(inventory), publicEnvironmentReader(), complete, process.env.PYPI_RECEIPT ? {receipt:read(process.env.PYPI_RECEIPT),context:{event:process.env.GITHUB_EVENT_NAME,ref:process.env.GITHUB_REF,protected:process.env.GITHUB_REF_PROTECTED,workflow:process.env.GITHUB_WORKFLOW_REF,sha:process.env.GITHUB_SHA,before:process.env.BEFORE_SHA}} : undefined, previewNames));
+  writeFileSync(output, await runPypiAudit(readFileSync(output, 'utf8'), read(policy), read(inventory), { requireComplete: complete, receiptContext: process.env.PYPI_RECEIPT ? {receipt:read(process.env.PYPI_RECEIPT),context:{event:process.env.GITHUB_EVENT_NAME,ref:process.env.GITHUB_REF,protected:process.env.GITHUB_REF_PROTECTED,workflow:process.env.GITHUB_WORKFLOW_REF,sha:process.env.GITHUB_SHA,before:process.env.BEFORE_SHA}} : undefined, previewNames }));
 }
