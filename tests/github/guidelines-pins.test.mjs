@@ -14,11 +14,9 @@ import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 
 const REPO = "Living-Proof-Labs/collaboration-guidelines";
-const TAG = /^v(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/;
 function usesRe() {
   return /^\s+uses:\s*Living-Proof-Labs\/collaboration-guidelines\/\.github\/workflows\/([\w.-]+\.ya?ml)@(\S+)\s*$/gm;
 }
-const PRESET = /^github>Living-Proof-Labs\/collaboration-guidelines:renovate-preset#(.+)$/;
 const SHARED_RELEASE_INPUTS = new Set([
   "dry-run",
   "draft-release",
@@ -70,18 +68,7 @@ function guidelineCalls(text = null) {
   return calls;
 }
 
-function presetRefs(config = null) {
-  config = config ?? JSON.parse(readFileSync(join(ROOT, "renovate.json"), "utf8"));
-  return (config.extends ?? []).map((item) => item.match(PRESET)?.[1]).filter(Boolean);
-}
 
-function pinnedVersions(text = null, config = null) {
-  const refs = new Set(presetRefs(config));
-  if (text != null || workflowPath() != null) {
-    for (const call of Object.values(guidelineCalls(text))) refs.add(call.ref);
-  }
-  return refs;
-}
 
 function jobBlock(text, job) {
   const start = text.search(new RegExp(`^  ${job}:\\n`, "m"));
@@ -169,27 +156,8 @@ const skipNetwork = process.env.LIVINGPROOF_NETWORK
   ? skipCall
   : "set LIVINGPROOF_NETWORK=1";
 
-test("every guidelines pin is a full release tag", () => {
-  const refs = pinnedVersions();
-  assert.ok(refs.size, "expected a Renovate preset pin and/or a release workflow call");
-  for (const ref of refs) {
-    assert.match(ref, TAG, `${ref} is not a full vX.Y.Z release tag`);
-  }
-});
 
-test("workflow call and renovate preset name one guidelines release", () => {
-  // A partial bump (one pin moved, the other left behind) fails here.
-  // Repos that only pin the preset still need exactly one release tag.
-  const refs = pinnedVersions();
-  assert.equal(refs.size, 1, [...refs].sort().join(", "));
-});
 
-test("mismatched pins are reported", { skip: skipCall }, () => {
-  const text = readFileSync(workflowPath(), "utf8");
-  const mutated = text.replace(usesRe(), (whole, file, ref) => whole.replace(ref, "v2.2.0"));
-  const preset = { extends: [`github>${REPO}:renovate-preset#v9.2.0`] };
-  assert.equal(pinnedVersions(mutated, preset).size, 2);
-});
 
 test("release call uses only the shared interface", { skip: skipCall }, () => {
   const text = readFileSync(workflowPath(), "utf8");

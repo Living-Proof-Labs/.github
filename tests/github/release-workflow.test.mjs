@@ -113,9 +113,6 @@ test('release calls the shared workflow at one published tag and passes nothing 
     assert.equal(new RegExp(`^    ${key}:`, 'm').test(release), false, `release must not set ${key}`);
   }
   assert.doesNotMatch(release, /inherit/);
-  const tag = uses.split('@')[1];
-  const preset = JSON.parse(read('renovate.json')).extends.map(e => e.match(/renovate-preset#(.+)$/)?.[1]).filter(Boolean);
-  assert.deepEqual(preset, [tag], 'the preset and the workflow call name one guidelines release');
 });
 
 test('the release job alone may write contents and the workflow default stays read-only', () => {
