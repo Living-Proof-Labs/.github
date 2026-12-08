@@ -66,6 +66,7 @@ describe('Merge-queue review contracts', () => {
       'livingproof-sim-mujoco',
       'livingproof-unitree-g1',
       'livingproof-unitree-go1',
+      'livingproof-verifier',
       'livingproof-worlds',
       'pypi-action',
       'release-action',
@@ -112,7 +113,6 @@ describe('Merge-queue review contracts', () => {
       'livingproof-reporter': 'verification workflow not yet published',
       'livingproof-results': 'verification workflow not yet published',
       'livingproof-results-github-actions': 'verification workflow not yet published',
-      'livingproof-verifier': 'verification workflow not yet published',
       'report-action': 'verification workflow not yet published',
       'verify-action': 'verification workflow not yet published',
       // Left to Keel: the Health repositories are owned by the Health area.
