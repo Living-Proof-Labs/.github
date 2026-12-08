@@ -19,6 +19,11 @@ test('only relevant protected main merges reconcile; manual repair/preview remai
  assert.match(workflow,/\[ "\$EVENT" = push \] \|\| \[ "\$APPLY" = true \]/);
  assert.match(workflow,/--pypi-only "\$\{mode\[@\]\}"/);
  assert.match(verify,/REQUIRE_PYPI_PREVIEW: 'true'/);
+ const report = verify.match(/  repository-settings:[\s\S]*?(?=  pypi-reconcile:)/)[0];
+ assert.match(report, /permissions:\n      contents: read\n/);
+ assert.doesNotMatch(report, /: write/);
+ assert.match(report, /GH_TOKEN: \$\{\{ github\.token \}\}/);
+ assert.doesNotMatch(report, /secrets\./);
 });
 test('unrelated policy, inventory and ordering edits do not activate writes',()=>{
  const inv={owner:'Living-Proof-Labs',repositories:['a','b']};

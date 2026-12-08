@@ -24,6 +24,22 @@ function createJUnit({ policy, audit, manualEvidence }) {
   return readFileSync(outputFile, 'utf8');
 }
 
+test('a no-token PyPI deferral is skipped because no token was available', () => {
+  const policy = { repository: { has_wiki: false }, pypi_environments: ['example', 'other'] };
+  const noToken = createJUnit({
+    policy,
+    audit: 'Living-Proof-Labs/example\n  environment.pypi: deferred\n  environment.pypi evidence: Deferred because no token was available\n  immutable releases: enabled\n  main ruleset: matches\n'
+  });
+  assert.match(noToken, /skipped message="Deferred because no token was available"/);
+  assert.doesNotMatch(noToken, /Outside exact activation/);
+  const activation = createJUnit({
+    policy,
+    audit: 'Living-Proof-Labs/other\n  environment.pypi: deferred\n  environment.pypi evidence: Outside exact activation preview\n  immutable releases: enabled\n  main ruleset: matches\n'
+  });
+  assert.match(activation, /skipped message="Outside exact activation; independent audit remains required"/);
+  assert.doesNotMatch(activation, /no token was available/);
+});
+
 test('reports hidden main-ruleset fields as unverified and GraphQL sponsorship drift as a failure', () => {
   const xml = createJUnit({
     policy: {

@@ -21,27 +21,34 @@ export function validatePypi(policy, inventory) {
 }
 export const managesPypi = (policy, name) => policy.pypi_environments?.includes(name) === true;
 
-// A separate credential-free transport: never fall back from permission failure
-// to inferred absence. Only complete public environment discovery establishes absence.
-export function publicEnvironmentReader(fetchImpl = globalThis.fetch) {
+// A token argument authenticates every read, including rate_limit, so
+// requireBudget measures that token's core budget. Reconcile and apply pass
+// the App token the workflow already holds. A reader built without a token
+// stays anonymous and does not read GH_TOKEN from the environment.
+// Never treat a permission failure as absence; only a complete environment
+// list establishes absence.
+export function publicEnvironmentReader(fetchImpl = globalThis.fetch, token) {
+  const headers = extra => ({ Accept: 'application/vnd.github+json', 'Cache-Control': 'no-cache', ...(token ? { Authorization: `Bearer ${token}` } : {}), ...extra });
+  const budgetKind = token ? 'Authenticated' : 'Public';
   return {
     async requireBudget(required) {
-      const response = await fetchImpl('https://api.github.com/rate_limit', { method: 'GET', redirect: 'error', signal: AbortSignal.timeout(30000), headers: { Accept: 'application/vnd.github+json', 'Cache-Control': 'no-cache' } });
-      if (!response.ok) throw new Error(`Public rate budget unavailable: HTTP ${response.status}; no writes.`);
+      const response = await fetchImpl('https://api.github.com/rate_limit', { method: 'GET', redirect: 'error', signal: AbortSignal.timeout(30000), headers: headers() });
+      if (!response.ok) throw new Error(`${budgetKind} rate budget unavailable: HTTP ${response.status}; no writes.`);
+      // resources.core is the token's core budget when the request is authenticated.
       const core = (await response.json()).resources?.core;
-      if (!Number.isSafeInteger(core?.remaining) || !Number.isSafeInteger(core?.limit) || !Number.isSafeInteger(core?.reset) || core.remaining < required || core.remaining > core.limit || core.remaining < 0 || core.reset <= Math.floor(Date.now() / 1000)) throw new Error(`Public rate budget insufficient/unverified: need ${required}, remaining ${core?.remaining ?? 'unknown'}, reset ${core?.reset ?? 'unknown'}; wait for reset and rerun this protected phase; no writes.`);
+      if (!Number.isSafeInteger(core?.remaining) || !Number.isSafeInteger(core?.limit) || !Number.isSafeInteger(core?.reset) || core.remaining < required || core.remaining > core.limit || core.remaining < 0 || core.reset <= Math.floor(Date.now() / 1000)) throw new Error(`${budgetKind} rate budget insufficient/unverified: need ${required}, remaining ${core?.remaining ?? 'unknown'}, reset ${core?.reset ?? 'unknown'}; wait for reset and rerun this protected phase; no writes.`);
       return { required, remaining: core.remaining, reset: core.reset };
     },
     async get(resource, { observations } = {}) {
     if (!/^\/repos\/Living-Proof-Labs\/[A-Za-z0-9_.-]+(?:\/environments(?:\/pypi(?:\/deployment-branch-policies)?)?)?(?:\?per_page=100&page=[1-9][0-9]*)?$/.test(resource)) throw new Error('Public environment read outside scope.');
     const response = await fetchImpl(`https://api.github.com${resource}`, {
-      method: 'GET', redirect: 'error', signal: AbortSignal.timeout(30000), headers: { Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'Cache-Control': 'no-cache' }
+      method: 'GET', redirect: 'error', signal: AbortSignal.timeout(30000), headers: headers({ 'X-GitHub-Api-Version': '2022-11-28' })
     });
     if (observations) observations.push({ resource, status: response.status,
       headers: Object.fromEntries(['date', 'age', 'cache-control', 'etag', 'x-github-request-id']
         .map(name => [name, response.headers?.get(name)?.slice(0, 256)]).filter(([,value]) => value != null)) });
     if (!response.ok) {
-      const error = new Error(`Public environment GET ${resource}: HTTP ${response.status}; state unverified.`);
+      const error = new Error(`${budgetKind} environment GET ${resource}: HTTP ${response.status}; state unverified.`);
       error.status = response.status;
       throw error;
     }
@@ -87,7 +94,8 @@ async function snapshotFromEnvironment(reader, base, env, options) {
     branches: branches.map(({id, name, type}) => ({id, name, type})).sort((a,b) => a.id-b.id) };
 }
 // Reserve one complete GET-only recheck per planned mutation. Write requests use
-// the existing App budget; these bounds cover anonymous reads only.
+// the existing App budget; these bounds cover the GET-only environment reads,
+// which use the caller's token when one is passed.
 export function pypiReadBudget(plans) {
   let reads = 0;
   for (const plan of plans) {

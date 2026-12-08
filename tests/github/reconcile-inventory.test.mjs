@@ -398,6 +398,27 @@ test('CLI preview and apply retain parseable complete reports with mocked transp
     assert.match(output, /\[redacted\]/); assert.match(output, /settingsReadbacks/);
   }
 });
+test('reconcile budget check sends the app token and reads the authenticated core budget', async () => {
+  const calls = [];
+  const fetchImpl = async (url, init) => {
+    calls.push({ url: String(url), method: init.method, redirect: init.redirect, authorization: init.headers?.Authorization });
+    return new Response(JSON.stringify({ resources: { core: { remaining: 2, limit: 5000, reset: 2000000000 } } }));
+  };
+  let stderr = '';
+  const status = await main(['--dry-run', '--pypi-only'], {
+    env: { GH_TOKEN: 'app-token-fixture' },
+    fetchImpl,
+    io: { stdout: { write() {} }, stderr: { write(chunk) { stderr += chunk; } } }
+  });
+  assert.equal(status, 1);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].url, 'https://api.github.com/rate_limit');
+  assert.equal(calls[0].method, 'GET');
+  assert.equal(calls[0].redirect, 'error');
+  assert.equal(calls[0].authorization, 'Bearer app-token-fixture');
+  assert.match(stderr, /Authenticated rate budget insufficient/);
+  assert.equal(stderr.includes('app-token-fixture'), false);
+});
 test('CLI invalid scope and missing plan fail before network requests', async () => {
   for (const argv of [['--apply'], ['--dry-run', '--repo', 'first'], ['--dry-run','--apply'], ['--dry-run','--dry-run']]) {
     let calls = 0;

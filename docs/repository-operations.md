@@ -408,8 +408,8 @@ The generic settings workflow retains its separate saved-plan authorization and
 never automatically applies unrelated settings. Legacy PyPI saved-plan invocation
 is still supported for existing repair receipts; it is not the normal path.
 
-Environment reads use a separate anonymous HTTPS transport against GitHub's
-public API after verifying active public repository identity and default branch
+Environment reads use the App token the reconcile or apply job already holds,
+on GET requests only, after verifying active public repository identity and default branch
 `main`. Redirects are refused; environment policy data must fit one complete bounded page. A denied,
 missing endpoint, private repository, rate limit or unavailable response is never
 interpreted as an absent environment. Only a successful complete paginated environment list can establish absence.
@@ -478,8 +478,9 @@ protection and current main SHA before discovery, before the batch, and before
 every actual mutation, including one following a stabilization wait.
 Repository identity reads use the existing App. Protected-main branch
 reads use the workflow token with its existing contents-read permission, not a
-new Settings App grant. That separate client is read-only. Environment reads remain public;
-no Actions-read grant or credential workaround is added. The job first reserves
+new Settings App grant. That separate client is read-only. Environment reads,
+including the rate-limit budget check, use the same App token as the job's other
+GitHub calls. No new permission, credential, or Actions-read grant is added. The job first reserves
 two calls per scoped package plus four reserve calls for bounded discovery
 (for example, 8 calls for two entries). After that one discovery,
 it checks the remaining budget for exactly the needed changed-entry readbacks
