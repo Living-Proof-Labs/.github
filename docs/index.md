@@ -49,7 +49,7 @@ See what passed, what did not, and why, traced back to the evidence.
 </div>
 </div>
 
-One recorded comparison shows that loop on a single date: the same hallway, two controllers, measured together. The caption dates the recording. Current results are on the live report linked under the video.
+One recorded comparison shows that loop on a single date: the same hallway, two controllers, measured together. The caption dates the recording.
 
 <figure style="margin:1.25rem 0 1.5rem;max-width:100%;padding:0.9rem 1rem;border:1px solid var(--md-default-fg-color--lightest);border-radius:0.6rem">
   <video
