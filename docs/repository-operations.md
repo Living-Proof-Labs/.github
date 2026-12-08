@@ -205,8 +205,10 @@ every merge-queue repository that already reports one on `merge_group`:
 - `livingproof-sim-gazebo`: `Gazebo verification gate`
 - `capability-verifier`, `collaboration-guidelines`, `living-proof-labs.github.io`, `livingproof`,
   `livingproof-capability-report`, `livingproof-common`, `livingproof-evaluator`,
-  `livingproof-evaluator-run`, `livingproof-evaluator-scenario`, `livingproof-sim-mujoco`,
-  `livingproof-verifier`, `livingproof-worlds`, `robot-capability-specs`, and `website`: `Repository verification gate`,
+  `livingproof-evaluator-run`, `livingproof-evaluator-scenario`, `livingproof-reporter`,
+  `livingproof-results`, `livingproof-results-github-actions`, `livingproof-sim-mujoco`,
+  `livingproof-verifier`, `livingproof-worlds`, `report-action`, `robot-capability-specs`,
+  `verify-action`, and `website`: `Repository verification gate`,
   an always-running job in the principal verification workflow that needs every
   verification job and fails on any failure or cancellation. Only skips listed per event in
   that job's `ALLOWED_SKIPS` pass; jobs that cannot run on `merge_group` (version and manual

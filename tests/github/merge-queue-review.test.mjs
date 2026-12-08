@@ -60,6 +60,9 @@ describe('Merge-queue review contracts', () => {
       'livingproof-evaluator',
       'livingproof-evaluator-run',
       'livingproof-evaluator-scenario',
+      'livingproof-reporter',
+      'livingproof-results',
+      'livingproof-results-github-actions',
       'livingproof-robot',
       'livingproof-sim',
       'livingproof-sim-gazebo',
@@ -70,7 +73,9 @@ describe('Merge-queue review contracts', () => {
       'livingproof-worlds',
       'pypi-action',
       'release-action',
+      'report-action',
       'robot-capability-specs',
+      'verify-action',
       'website',
     ]);
     assert.deepEqual(Object.keys(policy.merge_queue_by_repository), inventory.repositories);
@@ -110,11 +115,6 @@ describe('Merge-queue review contracts', () => {
     // these repositories stay unenrolled until a completeness gate exists there.
     // Every other queued repository is enrolled with its always-running gate.
     const pendingGate = {
-      'livingproof-reporter': 'verification workflow not yet published',
-      'livingproof-results': 'verification workflow not yet published',
-      'livingproof-results-github-actions': 'verification workflow not yet published',
-      'report-action': 'verification workflow not yet published',
-      'verify-action': 'verification workflow not yet published',
       // Left to Keel: the Health repositories are owned by the Health area.
       'livingproof-evaluator-health': 'left to Keel: merge_group workflows exist, but no always-running completeness gate',
       'livingproof-health': 'left to Keel: no merge_group trigger and no completeness gate',
