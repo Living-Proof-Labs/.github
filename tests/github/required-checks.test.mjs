@@ -316,7 +316,7 @@ describe('Strict queued required-check candidate', () => {
   // repository was archived) keeps strict queued enrollment covered on a registered repository.
   const repo = 'livingproof-worlds';
   // Repositories enrolled on 29 November 2026 with their always-running merge_group completeness gate.
-  const GATED = ['livingproof-robot', 'livingproof-sim', 'pypi-action', 'release-action', 'collaboration-guidelines', 'living-proof-labs.github.io', 'livingproof', 'livingproof-common', 'livingproof-evaluator', 'livingproof-evaluator-run', 'livingproof-evaluator-scenario', 'livingproof-sim-mujoco', 'livingproof-verifier', 'livingproof-worlds', 'robot-capability-specs', 'website'];
+  const GATED = ['livingproof-reporter', 'livingproof-results', 'livingproof-results-github-actions', 'livingproof-robot', 'livingproof-sim', 'pypi-action', 'release-action', 'report-action', 'verify-action', 'collaboration-guidelines', 'living-proof-labs.github.io', 'livingproof', 'livingproof-common', 'livingproof-evaluator', 'livingproof-evaluator-run', 'livingproof-evaluator-scenario', 'livingproof-sim-mujoco', 'livingproof-verifier', 'livingproof-worlds', 'robot-capability-specs', 'website'];
   const enrolled = JSON.parse(readFileSync(new URL('../../config/github/repository-policy.json', import.meta.url)));
   // The candidate is judged against the policy as it was before this repository was enrolled.
   const active = structuredClone(enrolled);
