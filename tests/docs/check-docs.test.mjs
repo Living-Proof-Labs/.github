@@ -156,12 +156,22 @@ test('directory documentation links require HTTPS', () => {
   assert.ok(check(dir).some((error) => error.includes('invalid documentation destination for website')));
 });
 
-test('the committed directory lists each repository once under manuals and under projects', () => {
+test('the committed directory lists each project repository once and each manual url once', () => {
   const directory = JSON.parse(readFileSync(path.join(ROOT, 'docs/directory.json'), 'utf8'));
-  for (const kind of ['manuals', 'projects']) {
-    const repos = directory[kind].map((row) => row.repository);
-    assert.deepEqual(repos.filter((repo, i) => repos.indexOf(repo) !== i), [], kind);
-  }
+  const projects = directory.projects.map((row) => row.repository);
+  assert.deepEqual(projects.filter((repo, i) => projects.indexOf(repo) !== i), []);
+  const urls = directory.manuals.map((row) => row.url);
+  assert.deepEqual(urls.filter((url, i) => urls.indexOf(url) !== i), []);
+});
+
+test('every manual url for a repository must be linked from its directory row', () => {
+  const dir = copy();
+  const url = 'https://docs.livingprooflabs.com/livingproof/extra/';
+  json(dir, 'docs/directory.json', (d) => ({
+    ...d,
+    manuals: [...d.manuals, { repository: 'livingproof', title: 'Extra manual', url, scope: 'Example' }],
+  }));
+  assert.ok(check(dir).some((e) => e.includes(`row livingproof manual must be ${url}`)));
 });
 
 test('a repository listed twice in manuals or in projects fails', () => {

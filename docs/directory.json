@@ -9,6 +9,12 @@
       "scope": "Command entry point and installed plugins"
     },
     {
+      "repository": "livingproof",
+      "title": "Integrated verification report (mock run)",
+      "url": "https://docs.livingprooflabs.com/livingproof/verification-report/",
+      "scope": "Mock run, a test fixture"
+    },
+    {
       "repository": "robot-capability-specs",
       "title": "Robot capability specifications",
       "url": "https://docs.livingprooflabs.com/robot-capability-specs/",
@@ -235,8 +241,8 @@
       "title": "Verify Action",
       "summary": "Runs verification in GitHub Actions.",
       "documentation": {
-        "label": "Planned (#6)",
-        "url": "https://github.com/Living-Proof-Labs/verify-action/issues/6"
+        "label": "Manual",
+        "url": "https://docs.livingprooflabs.com/verify-action/"
       }
     },
     {
@@ -244,8 +250,8 @@
       "title": "Report Action",
       "summary": "Publishes reports from stored verification results.",
       "documentation": {
-        "label": "Planned (#5)",
-        "url": "https://github.com/Living-Proof-Labs/report-action/issues/5"
+        "label": "Manual",
+        "url": "https://docs.livingprooflabs.com/report-action/"
       }
     },
     {
