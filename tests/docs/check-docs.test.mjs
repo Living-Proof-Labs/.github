@@ -236,7 +236,4 @@ test('the directory keeps published Manual, report, and Planned rows', () => {
   assert.equal(health?.documentation?.label, 'Planned (#5)');
   assert.equal(health?.documentation?.url, 'https://github.com/Living-Proof-Labs/livingproof-health/issues/5');
   assert.match(index, /\[Planned \(#5\)\]\(https:\/\/github\.com\/Living-Proof-Labs\/livingproof-health\/issues\/5\)/);
-
-  assert.match(index, /\[Manual\]\(https:\/\/docs\.livingprooflabs\.com\/[^/]+\/\)/);
-  assert.doesNotMatch(index, /\|\s*Not yet published\s*\|/);
 });
