@@ -186,9 +186,11 @@ test('a repository listed twice in manuals or in projects fails', () => {
   }
 });
 
-test('the homepage does not reference a removed live report link under the video', () => {
+test('the homepage and media notice do not reference a removed live report link', () => {
   const index = readFileSync(path.join(ROOT, 'docs/index.md'), 'utf8');
   assert.doesNotMatch(index, /live report linked under the video/i);
+  const notice = readFileSync(path.join(ROOT, 'docs/media/NOTICE.txt'), 'utf8');
+  assert.doesNotMatch(notice, /sends readers to the live report/i);
 });
 
 test('the 10 newly live manuals are registered in manuals[] with no projects[] documentation destination', () => {
