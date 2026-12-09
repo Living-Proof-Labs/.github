@@ -216,3 +216,27 @@ test('the 10 newly live manuals are registered in manuals[] with no projects[] d
     assert.equal(project.documentation, undefined, `${repo} should not have a projects[].documentation destination`);
   }
 });
+
+test('the directory keeps published Manual, report, and Planned rows', () => {
+  const directory = JSON.parse(readFileSync(path.join(ROOT, 'docs/directory.json'), 'utf8'));
+  const index = readFileSync(path.join(ROOT, 'docs/index.md'), 'utf8');
+
+  const livingproofManuals = directory.manuals.filter((entry) => entry.repository === 'livingproof');
+  assert.ok(livingproofManuals.some((entry) => entry.url === 'https://docs.livingprooflabs.com/livingproof/'));
+  assert.ok(
+    livingproofManuals.some((entry) => entry.url === 'https://docs.livingprooflabs.com/livingproof/verification-report/')
+  );
+  assert.match(index, /\[Manual\]\(https:\/\/docs\.livingprooflabs\.com\/livingproof\/\)/);
+  assert.match(
+    index,
+    /\[Integrated verification report \(mock run\)\]\(https:\/\/docs\.livingprooflabs\.com\/livingproof\/verification-report\/\)/
+  );
+
+  const health = directory.projects.find((entry) => entry.repository === 'livingproof-health');
+  assert.equal(health?.documentation?.label, 'Planned (#5)');
+  assert.equal(health?.documentation?.url, 'https://github.com/Living-Proof-Labs/livingproof-health/issues/5');
+  assert.match(index, /\[Planned \(#5\)\]\(https:\/\/github\.com\/Living-Proof-Labs\/livingproof-health\/issues\/5\)/);
+
+  assert.match(index, /\[Manual\]\(https:\/\/docs\.livingprooflabs\.com\/[^/]+\/\)/);
+  assert.doesNotMatch(index, /\|\s*Not yet published\s*\|/);
+});
