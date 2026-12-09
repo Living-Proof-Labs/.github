@@ -191,3 +191,26 @@ test('the homepage does not reference a removed live report link under the video
   assert.doesNotMatch(index, /live report linked under the video/i);
 });
 
+test('the 10 newly live manuals are registered in manuals[] with no projects[] documentation destination', () => {
+  const directory = JSON.parse(readFileSync(path.join(ROOT, 'docs/directory.json'), 'utf8'));
+  const expectedRepos = [
+    'livingproof-verifier',
+    'livingproof-reporter',
+    'livingproof-results',
+    'livingproof-results-github-actions',
+    'verify-action',
+    'report-action',
+    'release-action',
+    'pypi-action',
+    'livingproof-robot',
+    'livingproof-sim',
+  ];
+  for (const repo of expectedRepos) {
+    const manuals = directory.manuals.filter((entry) => entry.repository === repo);
+    assert.equal(manuals.length, 1, `${repo} should have exactly one manuals[] entry`);
+    assert.equal(manuals[0].url, `https://docs.livingprooflabs.com/${repo}/`);
+    const project = directory.projects.find((entry) => entry.repository === repo);
+    assert.ok(project, `${repo} should exist in projects[]`);
+    assert.equal(project.documentation, undefined, `${repo} should not have a projects[].documentation destination`);
+  }
+});

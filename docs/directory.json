@@ -91,6 +91,66 @@
       "title": "Gazebo simulator",
       "url": "https://docs.livingprooflabs.com/livingproof-sim-gazebo/",
       "scope": "Simulator project; robot verification support unfinished"
+    },
+    {
+      "repository": "livingproof-verifier",
+      "title": "Living Proof Verifier",
+      "url": "https://docs.livingprooflabs.com/livingproof-verifier/",
+      "scope": "Produces verification results and evidence"
+    },
+    {
+      "repository": "livingproof-reporter",
+      "title": "Living Proof Reporter",
+      "url": "https://docs.livingprooflabs.com/livingproof-reporter/",
+      "scope": "Displays stored results in a browser"
+    },
+    {
+      "repository": "livingproof-results",
+      "title": "Living Proof Results",
+      "url": "https://docs.livingprooflabs.com/livingproof-results/",
+      "scope": "Defines the result format and storage interface"
+    },
+    {
+      "repository": "livingproof-results-github-actions",
+      "title": "GitHub Actions results storage",
+      "url": "https://docs.livingprooflabs.com/livingproof-results-github-actions/",
+      "scope": "Stores and retrieves results as GitHub Actions artifacts"
+    },
+    {
+      "repository": "verify-action",
+      "title": "Verify Action",
+      "url": "https://docs.livingprooflabs.com/verify-action/",
+      "scope": "Runs verification in GitHub Actions"
+    },
+    {
+      "repository": "report-action",
+      "title": "Report Action",
+      "url": "https://docs.livingprooflabs.com/report-action/",
+      "scope": "Publishes reports from stored verification results"
+    },
+    {
+      "repository": "release-action",
+      "title": "Release Action",
+      "url": "https://docs.livingprooflabs.com/release-action/",
+      "scope": "Versions, tags, and creates GitHub releases"
+    },
+    {
+      "repository": "pypi-action",
+      "title": "PyPI Action",
+      "url": "https://docs.livingprooflabs.com/pypi-action/",
+      "scope": "Reusable GitHub Actions to verify and publish PyPI release artifacts"
+    },
+    {
+      "repository": "livingproof-robot",
+      "title": "Living Proof Robot",
+      "url": "https://docs.livingprooflabs.com/livingproof-robot/",
+      "scope": "Robot interfaces and deterministic test doubles"
+    },
+    {
+      "repository": "livingproof-sim",
+      "title": "Living Proof Sim",
+      "url": "https://docs.livingprooflabs.com/livingproof-sim/",
+      "scope": "Simulator interfaces and deterministic test doubles"
     }
   ],
   "projects": [
@@ -203,92 +263,52 @@
     {
       "repository": "livingproof-verifier",
       "title": "Living Proof Verifier",
-      "summary": "Produces verification results and evidence.",
-      "documentation": {
-        "label": "Planned (#24)",
-        "url": "https://github.com/Living-Proof-Labs/livingproof-verifier/issues/24"
-      }
+      "summary": "Produces verification results and evidence."
     },
     {
       "repository": "livingproof-reporter",
       "title": "Living Proof Reporter",
-      "summary": "Displays stored results in a browser.",
-      "documentation": {
-        "label": "Planned (#18)",
-        "url": "https://github.com/Living-Proof-Labs/livingproof-reporter/issues/18"
-      }
+      "summary": "Displays stored results in a browser."
     },
     {
       "repository": "livingproof-results",
       "title": "Living Proof Results",
-      "summary": "Defines the result format and storage interface.",
-      "documentation": {
-        "label": "Planned (#33)",
-        "url": "https://github.com/Living-Proof-Labs/livingproof-results/issues/33"
-      }
+      "summary": "Defines the result format and storage interface."
     },
     {
       "repository": "livingproof-results-github-actions",
       "title": "GitHub Actions results storage",
-      "summary": "Stores and retrieves results as GitHub Actions artifacts.",
-      "documentation": {
-        "label": "Planned (#18)",
-        "url": "https://github.com/Living-Proof-Labs/livingproof-results-github-actions/issues/18"
-      }
+      "summary": "Stores and retrieves results as GitHub Actions artifacts."
     },
     {
       "repository": "verify-action",
       "title": "Verify Action",
-      "summary": "Runs verification in GitHub Actions.",
-      "documentation": {
-        "label": "Manual",
-        "url": "https://docs.livingprooflabs.com/verify-action/"
-      }
+      "summary": "Runs verification in GitHub Actions."
     },
     {
       "repository": "report-action",
       "title": "Report Action",
-      "summary": "Publishes reports from stored verification results.",
-      "documentation": {
-        "label": "Manual",
-        "url": "https://docs.livingprooflabs.com/report-action/"
-      }
+      "summary": "Publishes reports from stored verification results."
     },
     {
       "repository": "release-action",
       "title": "Release Action",
-      "summary": "Versions, tags, and creates GitHub releases.",
-      "documentation": {
-        "label": "Planned (#16)",
-        "url": "https://github.com/Living-Proof-Labs/release-action/issues/16"
-      }
+      "summary": "Versions, tags, and creates GitHub releases."
     },
     {
       "repository": "pypi-action",
       "title": "PyPI Action",
-      "summary": "Reusable GitHub Actions to verify and publish PyPI release artifacts.",
-      "documentation": {
-        "label": "Planned (#3)",
-        "url": "https://github.com/Living-Proof-Labs/pypi-action/issues/3"
-      }
+      "summary": "Reusable GitHub Actions to verify and publish PyPI release artifacts."
     },
     {
       "repository": "livingproof-robot",
       "title": "Living Proof Robot",
-      "summary": "Robot interfaces and deterministic test doubles.",
-      "documentation": {
-        "label": "Planned (#10)",
-        "url": "https://github.com/Living-Proof-Labs/livingproof-robot/issues/10"
-      }
+      "summary": "Robot interfaces and deterministic test doubles."
     },
     {
       "repository": "livingproof-sim",
       "title": "Living Proof Sim",
-      "summary": "Simulator interfaces and deterministic test doubles.",
-      "documentation": {
-        "label": "Planned (#7)",
-        "url": "https://github.com/Living-Proof-Labs/livingproof-sim/issues/7"
-      }
+      "summary": "Simulator interfaces and deterministic test doubles."
     }
   ]
 }
