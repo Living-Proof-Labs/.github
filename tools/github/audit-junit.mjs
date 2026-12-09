@@ -24,6 +24,8 @@ for (const line of lines) {
   if (line.startsWith('Living-Proof-Labs/')) {
     repository = line.trim();
     entries.set(repository, { differences: new Map(), immutable: 'unknown', ruleset: 'unknown', pages: 'unknown', https: undefined });
+  } else if (repository && line.startsWith('  environment.pypi evidence: ')) {
+    entries.get(repository).pypiEvidence = line.slice('  environment.pypi evidence: '.length);
   } else if (repository && line.startsWith('  environment.pypi: ')) {
     entries.get(repository).pypi = line.trim().slice('environment.pypi: '.length);
   } else if (repository && line.startsWith('  pages.https_enforced: ')) {
@@ -56,7 +58,10 @@ for (const [repo, state] of entries) {
   }
   if (policy.pypi_environments?.includes(repo.split('/')[1])) {
     const name = escape(`${repo} :: environment.pypi`);
-    cases.push(state.pypi === 'deferred' ? `<testcase name="${name}"><skipped message="Outside exact activation; independent audit remains required"/></testcase>` : state.pypi === 'matches' ? `<testcase name="${name}"/>` : state.pypi === 'drift'
+    const pypiSkip = /no token was available/i.test(state.pypiEvidence ?? '')
+      ? 'Deferred because no token was available'
+      : 'Outside exact activation; independent audit remains required';
+    cases.push(state.pypi === 'deferred' ? `<testcase name="${name}"><skipped message="${pypiSkip}"/></testcase>` : state.pypi === 'matches' ? `<testcase name="${name}"/>` : state.pypi === 'drift'
       ? `<testcase name="${name}"><failure message="pypi must allow only branch main, no tags"/></testcase>`
       : `<testcase name="${name}"><error message="pypi environment unverified"/></testcase>`);
   }

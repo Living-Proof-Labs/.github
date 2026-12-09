@@ -124,6 +124,27 @@
       "strict_required_status_checks_policy": false,
       "do_not_enforce_on_create": false
     },
+    "livingproof-reporter": {
+      "required_status_checks": [
+        { "context": "Repository verification gate", "integration_id": 15368 }
+      ],
+      "strict_required_status_checks_policy": false,
+      "do_not_enforce_on_create": false
+    },
+    "livingproof-results": {
+      "required_status_checks": [
+        { "context": "Repository verification gate", "integration_id": 15368 }
+      ],
+      "strict_required_status_checks_policy": false,
+      "do_not_enforce_on_create": false
+    },
+    "livingproof-results-github-actions": {
+      "required_status_checks": [
+        { "context": "Repository verification gate", "integration_id": 15368 }
+      ],
+      "strict_required_status_checks_policy": false,
+      "do_not_enforce_on_create": false
+    },
     "livingproof-robot": {
       "required_status_checks": [
         { "context": "Repository verification gate", "integration_id": 15368 }
@@ -166,6 +187,13 @@
       "strict_required_status_checks_policy": false,
       "do_not_enforce_on_create": false
     },
+    "livingproof-verifier": {
+      "required_status_checks": [
+        { "context": "Repository verification gate", "integration_id": 15368 }
+      ],
+      "strict_required_status_checks_policy": false,
+      "do_not_enforce_on_create": false
+    },
     "livingproof-worlds": {
       "required_status_checks": [
         { "context": "Repository verification gate", "integration_id": 15368 }
@@ -187,7 +215,21 @@
       "strict_required_status_checks_policy": false,
       "do_not_enforce_on_create": false
     },
+    "report-action": {
+      "required_status_checks": [
+        { "context": "Repository verification gate", "integration_id": 15368 }
+      ],
+      "strict_required_status_checks_policy": false,
+      "do_not_enforce_on_create": false
+    },
     "robot-capability-specs": {
+      "required_status_checks": [
+        { "context": "Repository verification gate", "integration_id": 15368 }
+      ],
+      "strict_required_status_checks_policy": false,
+      "do_not_enforce_on_create": false
+    },
+    "verify-action": {
       "required_status_checks": [
         { "context": "Repository verification gate", "integration_id": 15368 }
       ],

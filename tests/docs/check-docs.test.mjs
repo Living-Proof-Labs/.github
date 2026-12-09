@@ -156,12 +156,22 @@ test('directory documentation links require HTTPS', () => {
   assert.ok(check(dir).some((error) => error.includes('invalid documentation destination for website')));
 });
 
-test('the committed directory lists each repository once under manuals and under projects', () => {
+test('the committed directory lists each project repository once and each manual url once', () => {
   const directory = JSON.parse(readFileSync(path.join(ROOT, 'docs/directory.json'), 'utf8'));
-  for (const kind of ['manuals', 'projects']) {
-    const repos = directory[kind].map((row) => row.repository);
-    assert.deepEqual(repos.filter((repo, i) => repos.indexOf(repo) !== i), [], kind);
-  }
+  const projects = directory.projects.map((row) => row.repository);
+  assert.deepEqual(projects.filter((repo, i) => projects.indexOf(repo) !== i), []);
+  const urls = directory.manuals.map((row) => row.url);
+  assert.deepEqual(urls.filter((url, i) => urls.indexOf(url) !== i), []);
+});
+
+test('every manual url for a repository must be linked from its directory row', () => {
+  const dir = copy();
+  const url = 'https://docs.livingprooflabs.com/livingproof/extra/';
+  json(dir, 'docs/directory.json', (d) => ({
+    ...d,
+    manuals: [...d.manuals, { repository: 'livingproof', title: 'Extra manual', url, scope: 'Example' }],
+  }));
+  assert.ok(check(dir).some((e) => e.includes(`row livingproof manual must be ${url}`)));
 });
 
 test('a repository listed twice in manuals or in projects fails', () => {
@@ -174,4 +184,56 @@ test('a repository listed twice in manuals or in projects fails', () => {
       kind
     );
   }
+});
+
+test('the homepage and media notice do not reference a removed live report link', () => {
+  const index = readFileSync(path.join(ROOT, 'docs/index.md'), 'utf8');
+  assert.doesNotMatch(index, /live report linked under the video/i);
+  const notice = readFileSync(path.join(ROOT, 'docs/media/NOTICE.txt'), 'utf8');
+  assert.doesNotMatch(notice, /sends readers to the live report/i);
+});
+
+test('the 10 newly live manuals are registered in manuals[] with no projects[] documentation destination', () => {
+  const directory = JSON.parse(readFileSync(path.join(ROOT, 'docs/directory.json'), 'utf8'));
+  const expectedRepos = [
+    'livingproof-verifier',
+    'livingproof-reporter',
+    'livingproof-results',
+    'livingproof-results-github-actions',
+    'verify-action',
+    'report-action',
+    'release-action',
+    'pypi-action',
+    'livingproof-robot',
+    'livingproof-sim',
+  ];
+  for (const repo of expectedRepos) {
+    const manuals = directory.manuals.filter((entry) => entry.repository === repo);
+    assert.equal(manuals.length, 1, `${repo} should have exactly one manuals[] entry`);
+    assert.equal(manuals[0].url, `https://docs.livingprooflabs.com/${repo}/`);
+    const project = directory.projects.find((entry) => entry.repository === repo);
+    assert.ok(project, `${repo} should exist in projects[]`);
+    assert.equal(project.documentation, undefined, `${repo} should not have a projects[].documentation destination`);
+  }
+});
+
+test('the directory keeps published Manual, report, and Planned rows', () => {
+  const directory = JSON.parse(readFileSync(path.join(ROOT, 'docs/directory.json'), 'utf8'));
+  const index = readFileSync(path.join(ROOT, 'docs/index.md'), 'utf8');
+
+  const livingproofManuals = directory.manuals.filter((entry) => entry.repository === 'livingproof');
+  assert.ok(livingproofManuals.some((entry) => entry.url === 'https://docs.livingprooflabs.com/livingproof/'));
+  assert.ok(
+    livingproofManuals.some((entry) => entry.url === 'https://docs.livingprooflabs.com/livingproof/verification-report/')
+  );
+  assert.match(index, /\[Manual\]\(https:\/\/docs\.livingprooflabs\.com\/livingproof\/\)/);
+  assert.match(
+    index,
+    /\[Integrated verification report \(mock run\)\]\(https:\/\/docs\.livingprooflabs\.com\/livingproof\/verification-report\/\)/
+  );
+
+  const health = directory.projects.find((entry) => entry.repository === 'livingproof-health');
+  assert.equal(health?.documentation?.label, 'Manual');
+  assert.equal(health?.documentation?.url, 'https://docs.livingprooflabs.com/livingproof-health/');
+  assert.match(index, /\[Manual\]\(https:\/\/docs\.livingprooflabs\.com\/livingproof-health\/\)/);
 });

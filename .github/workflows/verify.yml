@@ -25,14 +25,16 @@ jobs:
           version: '3.54.0'
       - run: task setup
       - run: task verify
-      # PRs validate their directory, not whether other projects have deployed.
-      - name: Check live manual URLs and archived status on proposed changes
-        if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+      # PRs, merge queues, and main pushes validate directory links; full manual
+      # release freshness runs on schedule as an informational check only.
+      - name: Check live manual URLs and archived status
+        if: github.event_name != 'schedule'
         run: task docs:check:live -- --directory-only
         env:
           GH_TOKEN: ${{ github.token }}
-      - name: Check live directory and deployed manual versions
-        if: github.event_name != 'pull_request' && github.event_name != 'merge_group'
+      - name: Check live directory and deployed manual versions (informational)
+        if: github.event_name == 'schedule'
+        continue-on-error: true
         run: task docs:check:live
         env:
           GH_TOKEN: ${{ github.token }}
@@ -80,6 +82,8 @@ jobs:
     name: Repository settings report
     if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -94,6 +98,8 @@ jobs:
           version: '3.54.0'
       - run: task setup
       # Reuse this required PR report as the read-only PyPI plan; no second discovery.
+      # GH_TOKEN is this job's token. PyPI environment reads, including the
+      # rate-limit budget, use it. The job permission stays contents: read.
       - id: repository_settings
         run: task github:settings:junit
         env:

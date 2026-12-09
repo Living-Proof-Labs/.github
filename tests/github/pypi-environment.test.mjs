@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { pypiPlan, pypiReadBudget, applyPypi, publicEnvironmentReader, validatePypi } from '../../tools/github/pypi-environment.mjs';
-import { annotatePypi } from '../../tools/github/audit-pypi.mjs';
+import { annotatePypi, runPypiAudit } from '../../tools/github/audit-pypi.mjs';
 import { decide } from '../../tools/github/audit-status.mjs';
 const inventory = {owner:'Living-Proof-Labs',repositories:['package']};
 const policy = {pypi_environments:['package']};
@@ -414,6 +414,73 @@ test('bounded activation PR preview reads only declared activation entries, no s
  let budget;f.reader.requireBudget=async n=>{budget=n;};
  const out=await annotatePypi('Living-Proof-Labs/package\nLiving-Proof-Labs/other\n0 difference(s) found; 0 error(s).',p,inv,f.reader,true,undefined,['package']);
  assert.equal(budget,3);assert.match(out,/environment.pypi: deferred/);assert.ok(f.reads.every(p=>!p.includes('/other')));assert.equal(f.writes.length,0);
+});
+
+const auditText = 'Living-Proof-Labs/package\n0 difference(s) found; 0 error(s).';
+const jsonResponse = value => ({ ok: true, status: 200, json: async () => value });
+test('reads send the auth header when a token is present', async () => {
+  for (const env of [{ GH_TOKEN: 'job-token' }, { GITHUB_TOKEN: 'job-token' }]) {
+    const calls = [];
+    const fetchImpl = async (url, init) => {
+      calls.push({ url: String(url), authorization: init.headers.Authorization, method: init.method });
+      const target = String(url);
+      if (target.endsWith('/rate_limit')) return jsonResponse({ resources: { core: { remaining: 4800, limit: 5000, reset: 2000000000 } } });
+      if (target.endsWith('/package')) return jsonResponse({ full_name: 'Living-Proof-Labs/package', visibility: 'public', archived: false, disabled: false, default_branch: 'main' });
+      if (target.includes('/environments?')) return jsonResponse({ total_count: 0, environments: [] });
+      throw new Error(target);
+    };
+    const out = await runPypiAudit(auditText, policy, inventory, { env, fetchImpl, requireComplete: true });
+    assert.ok(calls.length >= 3);
+    assert.ok(calls.every(call => call.method === 'GET' && call.authorization === 'Bearer job-token'));
+    assert.match(out, /environment\.pypi: drift/);
+  }
+});
+test('requireBudget reads the authenticated rate_limit', async () => {
+  const calls = [];
+  const reader = publicEnvironmentReader(async (url, init) => {
+    calls.push({ url: String(url), authorization: init.headers.Authorization });
+    return jsonResponse({ resources: { core: { remaining: 4800, limit: 5000, reset: 2000000000 } } });
+  }, 'job-token');
+  assert.deepEqual(await reader.requireBudget(57), { required: 57, remaining: 4800, reset: 2000000000 });
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].url, 'https://api.github.com/rate_limit');
+  assert.equal(calls[0].authorization, 'Bearer job-token');
+  const short = publicEnvironmentReader(async () => jsonResponse({ resources: { core: { remaining: 51, limit: 5000, reset: 2000000000 } } }), 'job-token');
+  await assert.rejects(short.requireBudget(57), /Authenticated rate budget insufficient/);
+});
+test('with no token, a report that does not require a complete preview is deferred, not a failure', async () => {
+  const calls = [];
+  const fetchImpl = async (url) => { calls.push(String(url)); return jsonResponse({ resources: { core: { remaining: 51, limit: 60, reset: 2000000000 } } }); };
+  const out = await runPypiAudit(auditText, policy, inventory, { env: {}, fetchImpl, requireComplete: false });
+  assert.deepEqual(calls, []);
+  assert.match(out, /environment\.pypi: deferred/);
+  assert.match(out, /no token was available/);
+  assert.doesNotMatch(out, /environment\.pypi: (unknown|drift)/);
+  assert.equal(decide(out, true).status, 0);
+});
+test('a required preview with no token throws instead of deferring', async () => {
+  const calls = [];
+  const fetchImpl = async (url) => { calls.push(String(url)); return jsonResponse({ resources: { core: { remaining: 5000, limit: 5000, reset: 2000000000 } } }); };
+  await assert.rejects(runPypiAudit(auditText, policy, inventory, { env: {}, fetchImpl, requireComplete: true }), /required PyPI preview refused because no token was available/);
+  assert.deepEqual(calls, []);
+});
+test('authenticated environment reads name a denied GET as authenticated', async () => {
+  await assert.rejects(publicEnvironmentReader(async () => ({ ok: false, status: 403 }), 'job-token').get('/repos/Living-Proof-Labs/package'), /Authenticated environment GET \/repos\/Living-Proof-Labs\/package: HTTP 403/);
+  await assert.rejects(publicEnvironmentReader(async () => ({ ok: false, status: 403 })).get('/repos/Living-Proof-Labs/package'), /Public environment GET \/repos\/Living-Proof-Labs\/package: HTTP 403/);
+});
+test('anonymous reads do not send an ambient job token', async () => {
+  const previous = process.env.GH_TOKEN;
+  process.env.GH_TOKEN = 'ambient-must-not-be-sent';
+  try {
+    let seen;
+    const reader = publicEnvironmentReader(async (_url, init) => { seen = init; return jsonResponse({ resources: { core: { remaining: 59, limit: 60, reset: 2000000000 } } }); });
+    await reader.requireBudget(1);
+    assert.equal(seen.headers.Authorization, undefined);
+    await reader.get('/repos/Living-Proof-Labs/package/environments?per_page=100&page=1');
+    assert.equal(seen.headers.Authorization, undefined);
+  } finally {
+    if (previous === undefined) delete process.env.GH_TOKEN; else process.env.GH_TOKEN = previous;
+  }
 });
 
 test('one mutation cannot consume another operation allowance when prior state persists',async()=>{

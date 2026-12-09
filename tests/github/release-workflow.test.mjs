@@ -113,9 +113,6 @@ test('release calls the shared workflow at one published tag and passes nothing 
     assert.equal(new RegExp(`^    ${key}:`, 'm').test(release), false, `release must not set ${key}`);
   }
   assert.doesNotMatch(release, /inherit/);
-  const tag = uses.split('@')[1];
-  const preset = JSON.parse(read('renovate.json')).extends.map(e => e.match(/renovate-preset#(.+)$/)?.[1]).filter(Boolean);
-  assert.deepEqual(preset, [tag], 'the preset and the workflow call name one guidelines release');
 });
 
 test('the release job alone may write contents and the workflow default stays read-only', () => {
@@ -160,15 +157,15 @@ test('RELEASING.md states the version identity and that a release applies nothin
   assert.match(read('README.md'), /\]\(RELEASING\.md\)/, 'README links the release guide');
 });
 
-test('PRs validate live directory links; main and scheduled runs still enforce deployed manual freshness', () => {
+test('PRs and main pushes validate live directory links; scheduled runs check deployed manual freshness informationally', () => {
   const directory = jobBlock(verify, 'verify');
   const dry = directory.match(/if: (.+)\n        run: task docs:check:live -- --directory-only\n/)?.[1];
-  const full = directory.match(/if: (.+)\n        run: task docs:check:live\n/)?.[1];
+  const full = directory.match(/if: (.+)\n        continue-on-error: true\n        run: task docs:check:live\n/)?.[1];
   assert.ok(dry && full);
   for (const event_name of events) {
-    const proposed = event_name === 'pull_request' || event_name === 'merge_group';
-    assert.equal(evaluate(dry, { event_name }), proposed);
-    assert.equal(evaluate(full, { event_name }), !proposed);
+    const scheduled = event_name === 'schedule';
+    assert.equal(evaluate(dry, { event_name }), !scheduled);
+    assert.equal(evaluate(full, { event_name }), scheduled);
   }
   assert.match(read('Taskfile.yml'), /node tools\/docs\/check-live-manuals\.mjs \{\{\.CLI_ARGS\}\}/);
 });

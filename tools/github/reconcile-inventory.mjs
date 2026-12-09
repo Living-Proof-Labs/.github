@@ -29,7 +29,7 @@ reconcile EVERY registered repository using the local policy. No target or scope
 checkboxes. Preview never writes. Apply requires the saved plan from this source
 revision, inventory and policy; each repository is checked again before writes.
 Declared package repositories also require pypi allowing only branch main, no tags.
-Environment reads are anonymous for validated public repositories; writes use
+Environment reads are GET-only and use the App token the job already holds; writes still use
 the existing Administration permission, never PyPI credentials or registration.
 Known general settings, sponsorships, immutable releases and Pages (including
 HTTPS) are reconciled. Repository-specific required checks and merge queues, when configured,
@@ -150,6 +150,8 @@ function writablePlan(entry) {
   return value;
 }
 
+// Callers that omit environmentReader keep the anonymous reader. The command
+// entry passes the App token; do not read GH_TOKEN from the environment here.
 export async function runInventory({ api, inventory, policy, revision, dryRun, expectedPlan, wait = sleep, environmentReader = publicEnvironmentReader(), pypiOnly = false, approvedDigest, reconcileMain = false, sourceContext, sourceApi = api, readSource = readGitSource }) {
   validateConfiguration(inventory, policy);
   if (typeof dryRun !== 'boolean' || typeof revision !== 'string' || !/^[a-f0-9]{40}$/.test(revision)) throw new Error('Boolean mode and exact source revision required.');
@@ -366,7 +368,7 @@ export async function main(argv, { env = process.env, fetchImpl = globalThis.fet
     const revision = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim();
     const token = requireToken(env);
     const sourceApi = options['--reconcile-main'] ? createGitHubClient({token:requireToken({GH_TOKEN:env.GH_SOURCE_TOKEN}),fetchImpl,allowWrites:false}) : undefined;
-    const report = await runInventory({ api: createGitHubClient({ token, fetchImpl, allowWrites: !dryRun }), inventory: read(path.join(root, 'config/github/repositories.json')), policy: readPolicyFile(), revision, dryRun, pypiOnly: Boolean(options['--pypi-only']), approvedDigest: options['--approved-digest'], reconcileMain: Boolean(options['--reconcile-main']), sourceApi, sourceContext: {repository:env.GITHUB_REPOSITORY,ref:env.GITHUB_REF,sha:env.GITHUB_SHA,protected:env.GITHUB_REF_PROTECTED,event:env.GITHUB_EVENT_NAME,workflow:env.GITHUB_WORKFLOW_REF,before:env.BEFORE_SHA,selection:env.PYPI_RECONCILIATION_SELECTION?JSON.parse(env.PYPI_RECONCILIATION_SELECTION):undefined}, environmentReader: publicEnvironmentReader(fetchImpl), expectedPlan: options['--expected-plan'] ? read(options['--expected-plan']) : undefined });
+    const report = await runInventory({ api: createGitHubClient({ token, fetchImpl, allowWrites: !dryRun }), inventory: read(path.join(root, 'config/github/repositories.json')), policy: readPolicyFile(), revision, dryRun, pypiOnly: Boolean(options['--pypi-only']), approvedDigest: options['--approved-digest'], reconcileMain: Boolean(options['--reconcile-main']), sourceApi, sourceContext: {repository:env.GITHUB_REPOSITORY,ref:env.GITHUB_REF,sha:env.GITHUB_SHA,protected:env.GITHUB_REF_PROTECTED,event:env.GITHUB_EVENT_NAME,workflow:env.GITHUB_WORKFLOW_REF,before:env.BEFORE_SHA,selection:env.PYPI_RECONCILIATION_SELECTION?JSON.parse(env.PYPI_RECONCILIATION_SELECTION):undefined}, environmentReader: publicEnvironmentReader(fetchImpl, token), expectedPlan: options['--expected-plan'] ? read(options['--expected-plan']) : undefined });
     const save = (file, text) => { if (file) { mkdirSync(path.dirname(file), { recursive: true }); writeFileSync(file, redactSecrets(text, token)); } };
     save(options['--plan-output'], JSON.stringify(report.plan, null, 2) + '\n');
     save(options['--report-output'], JSON.stringify(report, null, 2) + '\n');

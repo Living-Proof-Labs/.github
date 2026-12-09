@@ -9,6 +9,12 @@
       "scope": "Command entry point and installed plugins"
     },
     {
+      "repository": "livingproof",
+      "title": "Integrated verification report (mock run)",
+      "url": "https://docs.livingprooflabs.com/livingproof/verification-report/",
+      "scope": "Mock run, a test fixture"
+    },
+    {
       "repository": "robot-capability-specs",
       "title": "Robot capability specifications",
       "url": "https://docs.livingprooflabs.com/robot-capability-specs/",
@@ -85,6 +91,66 @@
       "title": "Gazebo simulator",
       "url": "https://docs.livingprooflabs.com/livingproof-sim-gazebo/",
       "scope": "Simulator project; robot verification support unfinished"
+    },
+    {
+      "repository": "livingproof-verifier",
+      "title": "Living Proof Verifier",
+      "url": "https://docs.livingprooflabs.com/livingproof-verifier/",
+      "scope": "Produces verification results and evidence"
+    },
+    {
+      "repository": "livingproof-reporter",
+      "title": "Living Proof Reporter",
+      "url": "https://docs.livingprooflabs.com/livingproof-reporter/",
+      "scope": "Displays stored results in a browser"
+    },
+    {
+      "repository": "livingproof-results",
+      "title": "Living Proof Results",
+      "url": "https://docs.livingprooflabs.com/livingproof-results/",
+      "scope": "Defines the result format and storage interface"
+    },
+    {
+      "repository": "livingproof-results-github-actions",
+      "title": "GitHub Actions results storage",
+      "url": "https://docs.livingprooflabs.com/livingproof-results-github-actions/",
+      "scope": "Stores and retrieves results as GitHub Actions artifacts"
+    },
+    {
+      "repository": "verify-action",
+      "title": "Verify Action",
+      "url": "https://docs.livingprooflabs.com/verify-action/",
+      "scope": "Runs verification in GitHub Actions"
+    },
+    {
+      "repository": "report-action",
+      "title": "Report Action",
+      "url": "https://docs.livingprooflabs.com/report-action/",
+      "scope": "Publishes reports from stored verification results"
+    },
+    {
+      "repository": "release-action",
+      "title": "Release Action",
+      "url": "https://docs.livingprooflabs.com/release-action/",
+      "scope": "Versions, tags, and creates GitHub releases"
+    },
+    {
+      "repository": "pypi-action",
+      "title": "PyPI Action",
+      "url": "https://docs.livingprooflabs.com/pypi-action/",
+      "scope": "Reusable GitHub Actions to verify and publish PyPI release artifacts"
+    },
+    {
+      "repository": "livingproof-robot",
+      "title": "Living Proof Robot",
+      "url": "https://docs.livingprooflabs.com/livingproof-robot/",
+      "scope": "Robot interfaces and deterministic test doubles"
+    },
+    {
+      "repository": "livingproof-sim",
+      "title": "Living Proof Sim",
+      "url": "https://docs.livingprooflabs.com/livingproof-sim/",
+      "scope": "Simulator interfaces and deterministic test doubles"
     }
   ],
   "projects": [
@@ -121,7 +187,11 @@
     {
       "repository": "livingproof-health",
       "title": "Health observation",
-      "summary": "Time-indexed robot wellness and health observation plugin"
+      "summary": "Time-indexed robot wellness and health observation plugin",
+      "documentation": {
+        "label": "Manual",
+        "url": "https://docs.livingprooflabs.com/livingproof-health/"
+      }
     },
     {
       "repository": "livingproof-common",

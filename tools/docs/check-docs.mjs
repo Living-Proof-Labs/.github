@@ -120,8 +120,11 @@ export function check(root) {
     if (!rows.length) errors.push(`${site.directory}: no ${kind}`);
     const seen = new Set();
     for (const row of rows) {
-      if (seen.has(row.repository)) errors.push(`${site.directory}: ${kind} lists ${row.repository} twice`);
-      seen.add(row.repository);
+      // One repository can publish more than one manual. Repeating the same
+      // repository and URL is still an error. Projects stay one row per repository.
+      const identity = kind === 'manuals' ? `${row.repository}\0${row.url || ''}` : row.repository;
+      if (seen.has(identity)) errors.push(`${site.directory}: ${kind} lists ${row.repository} twice`);
+      seen.add(identity);
       if (!inventory.has(row.repository)) {
         errors.push(`${site.directory}: ${kind} entry ${row.repository} is not in config/github/repositories.json`);
       }
@@ -143,7 +146,12 @@ export function check(root) {
   for (const repo of inventory) if (!listed.includes(repo)) errors.push(`${site.directory}: projects is missing inventory repository ${repo}`);
   if (home && pages.has(home.source)) {
     const owner = 'https://github.com/Living-Proof-Labs/';
-    const manuals = new Map((directory.manuals || []).map((m) => [m.repository, m.url]));
+    const manuals = new Map();
+    for (const manual of directory.manuals || []) {
+      const urls = manuals.get(manual.repository) ?? [];
+      urls.push(manual.url);
+      manuals.set(manual.repository, urls);
+    }
     const rows = directoryRows(pages.get(home.source));
     const repos = rows.map((r) => (r[2] || '').match(/\]\(https:\/\/github\.com\/Living-Proof-Labs\/([^)]+)\)/)?.[1] || r[2]);
     for (const repo of listed) if (!repos.includes(repo)) errors.push(`${home.source}: project directory is missing row ${repo}`);
@@ -153,13 +161,19 @@ export function check(root) {
       const repo = repos[i];
       if (!listed.includes(repo)) return;
       if (!(r[2] || '').includes(`](${owner}${repo})`)) errors.push(`${home.source}: row ${repo} must link ${owner}${repo}`);
-      const url = manuals.get(repo);
+      const urls = manuals.get(repo) || [];
       const destination = directory.projects.find((p) => p.repository === repo)?.documentation;
-      if (url && destination) errors.push(`${site.directory}: ${repo} has both a manual and a documentation destination`);
-      const want = destination
-        ? (destination.url ? `[${destination.label}](${destination.url})` : destination.label)
-        : (url ? `](${url})` : 'Not yet published');
-      if (!(r[3] || '').includes(want)) errors.push(`${home.source}: row ${repo} manual must be ${destination ? want : (url || 'Not yet published')}`);
+      if (urls.length && destination) errors.push(`${site.directory}: ${repo} has both a manual and a documentation destination`);
+      if (destination) {
+        const want = destination.url ? `[${destination.label}](${destination.url})` : destination.label;
+        if (!(r[3] || '').includes(want)) errors.push(`${home.source}: row ${repo} manual must be ${want}`);
+      } else if (urls.length) {
+        for (const url of urls) {
+          if (!(r[3] || '').includes(`](${url})`)) errors.push(`${home.source}: row ${repo} manual must be ${url}`);
+        }
+      } else if (!(r[3] || '').includes('Not yet published')) {
+        errors.push(`${home.source}: row ${repo} manual must be Not yet published`);
+      }
     });
   }
 
