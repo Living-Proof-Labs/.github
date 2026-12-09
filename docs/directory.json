@@ -189,8 +189,8 @@
       "title": "Health observation",
       "summary": "Time-indexed robot wellness and health observation plugin",
       "documentation": {
-        "label": "Planned (#5)",
-        "url": "https://github.com/Living-Proof-Labs/livingproof-health/issues/5"
+        "label": "Manual",
+        "url": "https://docs.livingprooflabs.com/livingproof-health/"
       }
     },
     {
