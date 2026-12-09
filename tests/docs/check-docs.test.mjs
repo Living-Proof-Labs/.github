@@ -233,7 +233,7 @@ test('the directory keeps published Manual, report, and Planned rows', () => {
   );
 
   const health = directory.projects.find((entry) => entry.repository === 'livingproof-health');
-  assert.equal(health?.documentation?.label, 'Planned (#5)');
-  assert.equal(health?.documentation?.url, 'https://github.com/Living-Proof-Labs/livingproof-health/issues/5');
-  assert.match(index, /\[Planned \(#5\)\]\(https:\/\/github\.com\/Living-Proof-Labs\/livingproof-health\/issues\/5\)/);
+  assert.equal(health?.documentation?.label, 'Manual');
+  assert.equal(health?.documentation?.url, 'https://docs.livingprooflabs.com/livingproof-health/');
+  assert.match(index, /\[Manual\]\(https:\/\/docs\.livingprooflabs\.com\/livingproof-health\/\)/);
 });
