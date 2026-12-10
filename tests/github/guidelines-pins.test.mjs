@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// collaboration-guidelines bumps move every consumer pin together and keep the release interface.
+// Keep the legacy shared release interface and the Renovate preset independently pinned.
 // Proposed by Vera in the capability-verifier#72 review (guidelines bump checklist items 2, 3 and 6).
 // Offline: the shared release interface is recorded here and checked against the workflow call
 // when this repo has one. LIVINGPROOF_NETWORK=1 reads the pinned semantic-release.yml and
@@ -158,6 +158,20 @@ const skipNetwork = process.env.LIVINGPROOF_NETWORK
 
 
 
+
+test("the legacy release caller stays below the removal boundary without constraining the Leaves preset", () => {
+  const config = JSON.parse(readFileSync(join(ROOT, "renovate.json"), "utf8"));
+  assert.equal(config.extends.length, 1);
+  assert.match(config.extends[0], /^github>Living-Proof-Labs\/collaboration-guidelines:renovate-batching\/leaves#v\d+\.\d+\.\d+$/);
+  const rules = config.packageRules.filter((rule) => rule.allowedVersions && rule.matchPackageNames?.includes(REPO));
+  assert.equal(rules.length, 1);
+  const [{ matchManagers, matchFileNames, allowedVersions }] = rules;
+  assert.deepEqual(matchManagers, ["github-actions"]);
+  assert.deepEqual(matchFileNames, [".github/workflows/verify.yml"]);
+  assert.equal(allowedVersions, "<9.22.0");
+  const { ref } = guidelineCalls().release;
+  assert.match(ref, /^v9\.(?:[0-9]|1[0-9]|2[01])\.\d+$/);
+});
 
 test("release call uses only the shared interface", { skip: skipCall }, () => {
   const text = readFileSync(workflowPath(), "utf8");

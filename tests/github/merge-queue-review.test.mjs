@@ -60,6 +60,7 @@ describe('Merge-queue review contracts', () => {
       'livingproof-booster-t1',
       'livingproof-common',
       'livingproof-evaluator',
+      'livingproof-evaluator-health',
       'livingproof-evaluator-run',
       'livingproof-evaluator-scenario',
       'livingproof-reporter',
@@ -90,6 +91,13 @@ describe('Merge-queue review contracts', () => {
       policy.required_checks_by_repository['livingproof-sim-gazebo'].required_status_checks,
       [{ context: 'Gazebo verification gate', integration_id: 15368 }],
     );
+    assert.deepEqual(
+      policy.required_checks_by_repository['livingproof-evaluator-health'].required_status_checks,
+      [
+        { context: 'Repository verification gate', integration_id: 15368 },
+        { context: 'Documentation verification gate', integration_id: 15368 },
+      ],
+    );
     assert.equal(policy.required_checks_by_repository['livingproof-sim-gazebo'].strict_required_status_checks_policy, false);
     assert.equal(policy.required_checks_by_repository['livingproof-sim-gazebo'].do_not_enforce_on_create, false);
     const queue = policy.merge_queue_by_repository['.github'];
@@ -117,9 +125,8 @@ describe('Merge-queue review contracts', () => {
     // these repositories stay unenrolled until a completeness gate exists there.
     // Every other queued repository is enrolled with its always-running gate.
     const pendingGate = {
-      // Left to Keel: the Health repositories are owned by the Health area.
-      'livingproof-evaluator-health': 'left to Keel: merge_group workflows exist, but no always-running completeness gate',
       'livingproof-evaluator-mcp': 'initial onboarding; no merge_group completeness gate',
+      // The separate Health library still has no merge-group gate.
       'livingproof-health': 'left to Keel: no merge_group trigger and no completeness gate',
       'verification-report-template': 'manual customer example; no merge_group completeness gate',
     };

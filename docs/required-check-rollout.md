@@ -26,9 +26,22 @@ workflows stay informational. Where version and manual jobs cannot run on
 `merge_group`, the gate lists them as allowed skips for that event only; the
 pull-request run enforces them.
 
-`livingproof-health` and `livingproof-evaluator-health` are left to Keel (the
-Health area) and stay unenrolled until each has a completeness gate that runs
-on `merge_group`. Requiring a missing context would stall the queue.
+At that stage, `livingproof-health` and `livingproof-evaluator-health` stayed
+unenrolled pending gates on `merge_group`. Requiring a missing context would
+stall the queue.
+
+### Evaluator Health follow-up — 10 December 2026
+
+[Evaluator Health #99](https://github.com/Living-Proof-Labs/livingproof-evaluator-health/pull/99)
+added separate verification and documentation gates on pull requests and
+`merge_group`. Both passed on the exact pull request head, and
+[main Verify](https://github.com/Living-Proof-Labs/livingproof-evaluator-health/actions/runs/48513681125)
+passed after merge. The managed policy targets those two contexts from GitHub
+Actions App `15368` for Evaluator Health only. Live rules still require a
+reviewed settings preview, apply and readback; verify both checks on the actual
+queue revision before recording enforcement as delivered. This does not require
+production documentation deployment. The separate `livingproof-health` library
+remains unenrolled.
 
 Delivery verified: 2026-11-16 UTC. Historical workflow scan: earlier that day. Owner: Keel. Tracking: [issue 98](https://github.com/Living-Proof-Labs/.github/issues/98).
 

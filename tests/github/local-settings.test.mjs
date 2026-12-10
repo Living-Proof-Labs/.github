@@ -80,7 +80,13 @@ describe('Selected required-check enrollment', () => {
     }])), ...Object.fromEntries(['livingproof-reporter','livingproof-results','livingproof-results-github-actions','livingproof-robot','livingproof-sim','pypi-action','release-action','report-action','verify-action','collaboration-guidelines','living-proof-labs.github.io','livingproof','livingproof-common','livingproof-evaluator','livingproof-evaluator-run','livingproof-evaluator-scenario','livingproof-sim-mujoco','livingproof-verifier','livingproof-worlds','robot-capability-specs','website'].map(name => [name, {
       required_status_checks: [{ context: 'Repository verification gate', integration_id: 15368 }],
       strict_required_status_checks_policy: false, do_not_enforce_on_create: false
-    }])), 'livingproof-sim-gazebo': {
+    }])), 'livingproof-evaluator-health': {
+      required_status_checks: [
+        { context: 'Repository verification gate', integration_id: 15368 },
+        { context: 'Documentation verification gate', integration_id: 15368 },
+      ],
+      strict_required_status_checks_policy: false, do_not_enforce_on_create: false
+    }, 'livingproof-sim-gazebo': {
       required_status_checks: [{ context: 'Gazebo verification gate', integration_id: 15368 }],
       strict_required_status_checks_policy: false, do_not_enforce_on_create: false
     } });
