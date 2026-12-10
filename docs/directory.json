@@ -51,6 +51,12 @@
       "scope": "Repository scaffold and command-line interface; robot health evaluation remains planned"
     },
     {
+      "repository": "livingproof-evaluator-mcp",
+      "title": "Model Context Protocol (MCP) evaluator",
+      "url": "https://docs.livingprooflabs.com/livingproof-evaluator-mcp/",
+      "scope": "Design, sequence diagrams, and CLI scaffold for asynchronous evaluation; provider implementation remains planned"
+    },
+    {
       "repository": "livingproof-evaluator-run",
       "title": "Run evaluator",
       "url": "https://docs.livingprooflabs.com/livingproof-evaluator-run/",
