@@ -108,7 +108,7 @@ test('a failed, cancelled or skipped verification job fails the gate, so the rel
 
 test('release calls the shared workflow at one published tag and passes nothing else', () => {
   const uses = scalar(release, 'uses');
-  assert.match(uses, /^Living-Proof-Labs\/collaboration-guidelines\/\.github\/workflows\/semantic-release\.yml@v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/);
+  assert.match(uses, /^Living-Proof-Labs\/release-action\/\.github\/workflows\/semantic-release\.yml@v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/);
   for (const key of ['with', 'secrets', 'environment', 'runs-on', 'steps', 'continue-on-error', 'strategy']) {
     assert.equal(new RegExp(`^    ${key}:`, 'm').test(release), false, `release must not set ${key}`);
   }
