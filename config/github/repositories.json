@@ -10,6 +10,7 @@
     "livingproof-common",
     "livingproof-evaluator",
     "livingproof-evaluator-health",
+    "livingproof-evaluator-mcp",
     "livingproof-evaluator-run",
     "livingproof-evaluator-scenario",
     "livingproof-health",

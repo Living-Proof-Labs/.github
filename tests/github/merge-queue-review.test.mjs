@@ -26,6 +26,7 @@ describe('Merge-queue review contracts', () => {
       'livingproof-common',
       'livingproof-evaluator',
       'livingproof-evaluator-health',
+      'livingproof-evaluator-mcp',
       'livingproof-evaluator-run',
       'livingproof-evaluator-scenario',
       'livingproof-health',
@@ -48,7 +49,7 @@ describe('Merge-queue review contracts', () => {
       'verify-action',
       'website',
     ]);
-    assert.equal(inventory.repositories.length, 29);
+    assert.equal(inventory.repositories.length, 30);
     validatePolicy(policy);
     validateRequiredChecks(policy, inventory);
     assert.deepEqual(Object.keys(policy.required_checks_by_repository), [
@@ -118,6 +119,7 @@ describe('Merge-queue review contracts', () => {
     const pendingGate = {
       // Left to Keel: the Health repositories are owned by the Health area.
       'livingproof-evaluator-health': 'left to Keel: merge_group workflows exist, but no always-running completeness gate',
+      'livingproof-evaluator-mcp': 'initial onboarding; no merge_group completeness gate',
       'livingproof-health': 'left to Keel: no merge_group trigger and no completeness gate',
       'verification-report-template': 'manual customer example; no merge_group completeness gate',
     };

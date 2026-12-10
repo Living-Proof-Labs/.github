@@ -170,6 +170,11 @@
       "summary": "Planned robot health evaluation; repository bootstrap in progress, implementation not yet published"
     },
     {
+      "repository": "livingproof-evaluator-mcp",
+      "title": "Model Context Protocol (MCP) evaluator",
+      "summary": "Design for asynchronous evaluation of saved verification results; implementation not yet published"
+    },
+    {
       "repository": "livingproof-evaluator-run",
       "title": "Run evaluator",
       "summary": "Planned evaluation of run infrastructure and evidence suitability; implementation not yet published"
