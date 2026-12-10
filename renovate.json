@@ -2,7 +2,7 @@
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "description": "Use the released organization preset and retain development-container dependency coverage.",
   "extends": [
-    "github>Living-Proof-Labs/collaboration-guidelines:renovate-batching/leaves#v10.0.2"
+    "github>Living-Proof-Labs/collaboration-guidelines:renovate-batching/leaves#v10.0.10"
   ],
   "enabledManagers": [
     "github-actions",
@@ -13,5 +13,22 @@
     "custom.regex",
     "devcontainer",
     "renovate-config"
+  ],
+  "packageRules": [
+    {
+      "description": [
+        "Keep only the legacy release caller below the Guidelines release that removed its workflow; the Leaves preset is versioned independently."
+      ],
+      "matchManagers": [
+        "github-actions"
+      ],
+      "matchFileNames": [
+        ".github/workflows/verify.yml"
+      ],
+      "matchPackageNames": [
+        "Living-Proof-Labs/collaboration-guidelines"
+      ],
+      "allowedVersions": "<9.22.0"
+    }
   ]
 }
