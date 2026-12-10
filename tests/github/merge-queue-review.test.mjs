@@ -26,6 +26,7 @@ describe('Merge-queue review contracts', () => {
       'livingproof-common',
       'livingproof-evaluator',
       'livingproof-evaluator-health',
+      'livingproof-evaluator-mcp',
       'livingproof-evaluator-run',
       'livingproof-evaluator-scenario',
       'livingproof-health',
@@ -48,7 +49,7 @@ describe('Merge-queue review contracts', () => {
       'verify-action',
       'website',
     ]);
-    assert.equal(inventory.repositories.length, 29);
+    assert.equal(inventory.repositories.length, 30);
     validatePolicy(policy);
     validateRequiredChecks(policy, inventory);
     assert.deepEqual(Object.keys(policy.required_checks_by_repository), [
@@ -124,6 +125,7 @@ describe('Merge-queue review contracts', () => {
     // these repositories stay unenrolled until a completeness gate exists there.
     // Every other queued repository is enrolled with its always-running gate.
     const pendingGate = {
+      'livingproof-evaluator-mcp': 'initial onboarding; no merge_group completeness gate',
       // The separate Health library still has no merge-group gate.
       'livingproof-health': 'left to Keel: no merge_group trigger and no completeness gate',
       'verification-report-template': 'manual customer example; no merge_group completeness gate',
