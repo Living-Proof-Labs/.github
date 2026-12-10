@@ -6,28 +6,8 @@
   ],
   "repositories": [
     {
-      "name": "livingproof-reporter",
-      "id": 1486313259
-    },
-    {
-      "name": "livingproof-results",
-      "id": 1486313420
-    },
-    {
-      "name": "livingproof-results-github-actions",
-      "id": 1486313494
-    },
-    {
-      "name": "livingproof-robot",
-      "id": 1486593140
-    },
-    {
-      "name": "livingproof-sim",
-      "id": 1486593227
-    },
-    {
-      "name": "livingproof-verifier",
-      "id": 1486312935
+      "name": "livingproof-evaluator-mcp",
+      "id": 1491061124
     }
   ]
 }
