@@ -281,6 +281,11 @@
       "summary": "Stores and retrieves results as GitHub Actions artifacts."
     },
     {
+      "repository": "verification-report-template",
+      "title": "Verification report template",
+      "summary": "Starter repository for verifying a robot in simulation and building reports with Living Proof."
+    },
+    {
       "repository": "verify-action",
       "title": "Verify Action",
       "summary": "Runs verification in GitHub Actions."

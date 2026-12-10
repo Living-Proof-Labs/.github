@@ -28,6 +28,7 @@
     "release-action",
     "report-action",
     "robot-capability-specs",
+    "verification-report-template",
     "verify-action",
     "website"
   ]
