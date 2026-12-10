@@ -13,5 +13,22 @@
     "custom.regex",
     "devcontainer",
     "renovate-config"
+  ],
+  "packageRules": [
+    {
+      "description": [
+        "Keep only the legacy release caller below the Guidelines release that removed its workflow; the Leaves preset is versioned independently."
+      ],
+      "matchManagers": [
+        "github-actions"
+      ],
+      "matchFileNames": [
+        ".github/workflows/verify.yml"
+      ],
+      "matchPackageNames": [
+        "Living-Proof-Labs/collaboration-guidelines"
+      ],
+      "allowedVersions": "<9.22.0"
+    }
   ]
 }
