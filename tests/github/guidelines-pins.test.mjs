@@ -1,11 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-// Keep the legacy shared release interface and the Renovate preset independently pinned.
-// Proposed by Vera in the capability-verifier#72 review (guidelines bump checklist items 2, 3 and 6).
-// Offline: the shared release interface is recorded here and checked against the workflow call
-// when this repo has one. LIVINGPROOF_NETWORK=1 reads the pinned semantic-release.yml and
-// derives its inputs and outputs. Every recorded key must still be declared there. A later
-// guidelines release may add an input without failing that check; a caller is allowed
-// whatever that file declares, so the next bump does not need a handwritten allow-list edit.
+// Check the release-action interface independently of the Guidelines Renovate preset.
+// Offline tests check the caller and recorded interface. LIVINGPROOF_NETWORK=1 also
+// reads the exact pinned workflow and checks that it still declares the recorded keys.
 
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
@@ -13,9 +9,10 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 
-const REPO = "Living-Proof-Labs/collaboration-guidelines";
+const GUIDELINES_REPO = "Living-Proof-Labs/collaboration-guidelines";
+const RELEASE_REPO = "Living-Proof-Labs/release-action";
 function usesRe() {
-  return /^\s+uses:\s*Living-Proof-Labs\/collaboration-guidelines\/\.github\/workflows\/([\w.-]+\.ya?ml)@(\S+)\s*$/gm;
+  return /^\s+uses:\s*Living-Proof-Labs\/release-action\/\.github\/workflows\/([\w.-]+\.ya?ml)@(\S+)\s*$/gm;
 }
 const SHARED_RELEASE_INPUTS = new Set([
   "dry-run",
@@ -44,25 +41,14 @@ function root() {
 
 const ROOT = root();
 
-function workflowPath() {
-  for (const name of [".github/workflows/verify.yml", ".github/workflows/release.yml"]) {
-    const path = join(ROOT, name);
-    if (existsSync(path) && usesRe().test(readFileSync(path, "utf8"))) return path;
-  }
-  return null;
-}
+const WORKFLOW = join(ROOT, ".github/workflows/verify.yml");
 
-function guidelineCalls(text = null) {
-  const path = workflowPath();
-  if (text == null) {
-    if (path == null) return {};
-    text = readFileSync(path, "utf8");
-  }
+function releaseCalls(text = readFileSync(WORKFLOW, "utf8")) {
   const calls = {};
   for (const match of text.matchAll(usesRe())) {
     const before = text.slice(0, match.index);
     const headers = [...before.matchAll(/^  ([A-Za-z0-9_-]+):\s*$/gm)].map((m) => m[1]);
-    assert.ok(headers.length, "expected a job name above the guidelines workflow call");
+    assert.ok(headers.length, "expected a job name above the release-action workflow call");
     calls[headers.at(-1)] = { file: match[1], ref: match[2] };
   }
   return calls;
@@ -125,7 +111,7 @@ function releaseCaller(withKeys) {
   const lines = [
     "jobs:",
     "  release:",
-    "    uses: Living-Proof-Labs/collaboration-guidelines/.github/workflows/semantic-release.yml@v9.9.11",
+    "    uses: Living-Proof-Labs/release-action/.github/workflows/semantic-release.yml@v1.5.0",
   ];
   const keys = Object.keys(withKeys);
   if (keys.length) {
@@ -140,7 +126,9 @@ function releaseCaller(withKeys) {
 function releaseCallsMatchShared(shared, callText) {
   if (!recordedKeysRemain(shared)) return false;
   const outputs = workflowCallKeys(shared, "outputs");
-  for (const name of Object.keys(guidelineCalls(callText))) {
+  const calls = releaseCalls(callText);
+  if (!Object.keys(calls).length) return false;
+  for (const name of Object.keys(calls)) {
     if (!inputKeysAllowed(shared, callText, name)) return false;
     const used = new Set(
       [...callText.matchAll(new RegExp(`needs\\.${name}\\.outputs\\.([\\w-]+)`, "g"))].map((m) => m[1]),
@@ -150,33 +138,27 @@ function releaseCallsMatchShared(shared, callText) {
   return true;
 }
 
-const hasCall = workflowPath() != null;
-const skipCall = hasCall ? false : "this repository has no guidelines workflow call";
-const skipNetwork = process.env.LIVINGPROOF_NETWORK
-  ? skipCall
-  : "set LIVINGPROOF_NETWORK=1";
+const skipNetwork = process.env.LIVINGPROOF_NETWORK ? false : "set LIVINGPROOF_NETWORK=1";
 
 
-
-
-test("the legacy release caller stays below the removal boundary without constraining the Leaves preset", () => {
+test("the release-action call and Guidelines Leaves preset are independently pinned", () => {
   const config = JSON.parse(readFileSync(join(ROOT, "renovate.json"), "utf8"));
   assert.equal(config.extends.length, 1);
   assert.match(config.extends[0], /^github>Living-Proof-Labs\/collaboration-guidelines:renovate-batching\/leaves#v\d+\.\d+\.\d+$/);
-  const rules = config.packageRules.filter((rule) => rule.allowedVersions && rule.matchPackageNames?.includes(REPO));
+  const rules = config.packageRules.filter((rule) => rule.allowedVersions && rule.matchPackageNames?.includes(GUIDELINES_REPO));
   assert.equal(rules.length, 1);
   const [{ matchManagers, matchFileNames, allowedVersions }] = rules;
   assert.deepEqual(matchManagers, ["github-actions"]);
   assert.deepEqual(matchFileNames, [".github/workflows/verify.yml"]);
   assert.equal(allowedVersions, "<9.22.0");
-  const { ref } = guidelineCalls().release;
-  assert.match(ref, /^v9\.(?:[0-9]|1[0-9]|2[01])\.\d+$/);
+  const { ref } = releaseCalls().release;
+  assert.match(ref, /^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/);
 });
 
-test("release call uses only the shared interface", { skip: skipCall }, () => {
-  const text = readFileSync(workflowPath(), "utf8");
-  const calls = guidelineCalls(text);
-  assert.ok(Object.keys(calls).length, "expected a job that uses the shared semantic-release workflow");
+test("release call uses only the shared interface", () => {
+  const text = readFileSync(WORKFLOW, "utf8");
+  const calls = releaseCalls(text);
+  assert.deepEqual(Object.keys(calls), ["release"], "the release job must call release-action");
   for (const [name, match] of Object.entries(calls)) {
     assert.equal(match.file, "semantic-release.yml");
     const block = jobBlock(text, name);
@@ -192,8 +174,8 @@ test("release call uses only the shared interface", { skip: skipCall }, () => {
   }
 });
 
-test("an unknown release output is reported", { skip: skipCall }, () => {
-  const text = readFileSync(workflowPath(), "utf8");
+test("an unknown release output is reported", () => {
+  const text = readFileSync(WORKFLOW, "utf8");
   const mutated = text.includes("needs.release.outputs")
     ? `${text}\n# needs.release.outputs.tag\n`
     : text.replace("permissions:", "needs.release.outputs.tag: placeholder\n  permissions:");
@@ -215,7 +197,7 @@ test("recorded release interface names the sealed delivery inputs", () => {
 
 test("a later shared input is allowed without editing the recorded set", () => {
   const shared = sharedReleaseWorkflow(["dry-run", "future-input"], ["commit"]);
-  const call = releaseCaller({ "future-input": "later-guidelines-release" });
+  const call = releaseCaller({ "future-input": "later-release-action-release" });
   assert.equal(SHARED_RELEASE_INPUTS.has("future-input"), false);
   assert.equal(inputKeysAllowed(shared, call, "release"), true);
 });
@@ -279,6 +261,12 @@ test("the shared-workflow check fails when a caller reads an unknown output", ()
   assert.equal(releaseCallsMatchShared(shared, call), false);
 });
 
+test("a legacy-only workflow cannot silently pass the release-action check", () => {
+  const shared = sharedReleaseWorkflow(SHARED_RELEASE_INPUTS, SHARED_RELEASE_OUTPUTS);
+  const legacy = releaseCaller({}).replace(RELEASE_REPO, GUIDELINES_REPO);
+  assert.equal(releaseCallsMatchShared(shared, legacy), false);
+});
+
 test("a caller reading a declared output is accepted", () => {
   const shared = sharedReleaseWorkflow(SHARED_RELEASE_INPUTS, SHARED_RELEASE_OUTPUTS);
   const output = "commit";
@@ -302,15 +290,15 @@ test("a caller reading an input name as an output is refused", () => {
 });
 
 test("pinned shared workflow still declares every recorded release key", { skip: skipNetwork }, async () => {
-  const refs = new Set(Object.values(guidelineCalls()).map((call) => call.ref));
+  const refs = new Set(Object.values(releaseCalls()).map((call) => call.ref));
   assert.equal(refs.size, 1);
   const [ref] = refs;
-  const url = `https://raw.githubusercontent.com/${REPO}/${ref}/.github/workflows/semantic-release.yml`;
+  const url = `https://raw.githubusercontent.com/${RELEASE_REPO}/${ref}/.github/workflows/semantic-release.yml`;
   const response = await fetch(url);
   assert.ok(response.ok, `${url} -> ${response.status}`);
   const shared = await response.text();
   assert.equal(
-    releaseCallsMatchShared(shared, readFileSync(workflowPath(), "utf8")),
+    releaseCallsMatchShared(shared, readFileSync(WORKFLOW, "utf8")),
     true,
     `pinned ${ref} release call left the shared interface`,
   );
