@@ -84,14 +84,14 @@ the slug from the name. Save only these nonsecret fields to a local JSON file:
   "app_id": 123,
   "app_slug": "COPY_EXACT_REGISTERED_SLUG",
   "name": "Vera Agent - Living Proof Labs",
-  "description": "Verification for Living Proof Labs. Reads code and continuous integration, comments and reviews pull requests, and files issues for verification failures.",
+  "description": "Verification for Living Proof Labs. Reads code and continuous integration, dispatches authorized workflows, comments and reviews pull requests, and files issues for verification failures.",
   "url": "https://github.com/Living-Proof-Labs/.github",
   "public": false,
   "webhook_active": false,
   "request_oauth_on_install": false,
   "device_flow_enabled": false,
   "callback_urls": [],
-  "permissions": {"actions":"read","checks":"read","contents":"read","issues":"write","metadata":"read","pull_requests":"write"},
+  "permissions": {"actions":"write","checks":"write","contents":"write","discussions":"write","issues":"write","metadata":"read","organization_projects":"write","pull_requests":"write","statuses":"read"},
   "events": []
 }
 ```
