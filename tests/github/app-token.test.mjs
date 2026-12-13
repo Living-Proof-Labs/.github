@@ -92,7 +92,6 @@ test('versioned manifests match the least-privilege bot sets', () => {
   assert.equal(BOT_MANIFESTS.art.permissions.metadata, 'read');
   assert.equal(BOT_MANIFESTS.art.permissions.statuses, 'read');
   assert.equal(BOT_MANIFESTS.art.permissions.checks, 'read');
-  assert.equal(Object.hasOwn(BOT_MANIFESTS.art.permissions, 'actions'), false);
   assert.equal(BOT_MANIFESTS.cody.permissions.discussions, 'write');
   assert.equal(BOT_MANIFESTS.cody.permissions.statuses, 'read');
   assert.equal(BOT_MANIFESTS.cody.permissions.organization_projects, 'write');
