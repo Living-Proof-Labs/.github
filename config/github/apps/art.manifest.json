@@ -5,6 +5,7 @@
   "redirect_url": "http://127.0.0.1:8787/github-app-manifest/callback",
   "public": false,
   "default_permissions": {
+    "actions": "write",
     "checks": "read",
     "contents": "write",
     "discussions": "write",

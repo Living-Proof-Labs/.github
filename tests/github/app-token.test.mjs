@@ -118,8 +118,9 @@ test('versioned manifests match the least-privilege bot sets', () => {
   assert.equal(rivet.deployments, 'read');
   assert.equal(rivet.workflows, 'write');
   assert.equal(BOT_MANIFESTS.cody.permissions.workflows, 'write');
-  assert.equal(BOT_MANIFESTS.cody.permissions.actions, 'read');
-  assert.equal(BOT_MANIFESTS.vera.permissions.actions, 'read');
+  assert.equal(BOT_MANIFESTS.cody.permissions.actions, 'write');
+  assert.equal(BOT_MANIFESTS.vera.permissions.actions, 'write');
+  assert.equal(BOT_MANIFESTS.art.permissions.actions, 'write');
   assert.equal(BOT_MANIFESTS.vera.permissions.issues, 'write');
   assert.equal(Object.hasOwn(BOT_MANIFESTS, 'keel'), false);
   assert.throws(() => validateBotManifest('cody', {
