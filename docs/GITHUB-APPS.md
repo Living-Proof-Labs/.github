@@ -91,7 +91,7 @@ the slug from the name. Save only these nonsecret fields to a local JSON file:
   "request_oauth_on_install": false,
   "device_flow_enabled": false,
   "callback_urls": [],
-  "permissions": {"actions":"write","checks":"read","contents":"read","issues":"write","metadata":"read","pull_requests":"write"},
+  "permissions": {"actions":"write","checks":"write","contents":"write","discussions":"write","issues":"write","metadata":"read","organization_projects":"write","pull_requests":"write","statuses":"read"},
   "events": []
 }
 ```
