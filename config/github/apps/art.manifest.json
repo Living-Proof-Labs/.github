@@ -1,6 +1,6 @@
 {
   "name": "Art Agent - Living Proof Labs",
-  "description": "Style and product guidance for Living Proof Labs. Reads source and design documents, proposes granular issues, and comments on or reviews pull requests.",
+  "description": "Style and product guidance for Living Proof Labs. Reads source and design documents, proposes granular issues, comments on or reviews pull requests, and dispatches authorized workflows such as Reporter previews.",
   "url": "https://github.com/Living-Proof-Labs/.github",
   "redirect_url": "http://127.0.0.1:8787/github-app-manifest/callback",
   "public": false,
