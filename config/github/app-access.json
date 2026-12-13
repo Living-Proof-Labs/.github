@@ -47,7 +47,7 @@
       "installation_id": 181820269,
       "manifest": "config/github/apps/cody.manifest.json",
       "permissions": {
-        "actions": "read",
+        "actions": "write",
         "checks": "read",
         "contents": "write",
         "discussions": "write",
@@ -59,7 +59,7 @@
         "organization_projects": "write"
       },
       "justifications": {
-        "actions": "Read continuous integration workflows and runs.",
+        "actions": "Dispatch explicitly authorized verification and evaluator feedback workflows.",
         "checks": "Inspect verification checks.",
         "contents": "Open branches and reviewable code changes.",
         "discussions": "Participate in organization and repository discussions.",
@@ -81,7 +81,7 @@
       "installation_id": 181822506,
       "manifest": "config/github/apps/vera.manifest.json",
       "permissions": {
-        "actions": "read",
+        "actions": "write",
         "checks": "write",
         "contents": "write",
         "discussions": "write",
@@ -92,7 +92,7 @@
         "organization_projects": "write"
       },
       "justifications": {
-        "actions": "Read continuous integration workflows and runs.",
+        "actions": "Dispatch explicitly authorized verification, Reporter preview, and evaluator feedback workflows.",
         "checks": "Post verification results as checks.",
         "contents": "Push automated tests into pull requests when the developer has not, per the team rule that any check Vera does by hand that could be automated must become an automated test in the same PR.",
         "discussions": "Participate in organization and repository discussions.",
@@ -113,6 +113,7 @@
       "installation_id": 181823499,
       "manifest": "config/github/apps/art.manifest.json",
       "permissions": {
+        "actions": "write",
         "checks": "read",
         "contents": "write",
         "discussions": "write",
@@ -123,6 +124,7 @@
         "organization_projects": "write"
       },
       "justifications": {
+        "actions": "Dispatch explicitly authorized Reporter previews and evaluator feedback workflows.",
         "checks": "Read verification checks when reviewing design and product changes.",
         "contents": "Commit specs and design files on branches and open pull requests. Merge authority remains with Rivet after required checks pass.",
         "discussions": "Participate in organization and repository discussions.",

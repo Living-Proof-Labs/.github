@@ -199,7 +199,7 @@ Name: `Cody Agent - Living Proof Labs` (30 characters).
 
 | Permission | Access |
 | --- | --- |
-| actions | read |
+| actions | write |
 | checks | read |
 | contents | write |
 | discussions | write |
@@ -224,7 +224,7 @@ Name: `Vera Agent - Living Proof Labs` (30 characters).
 
 | Permission | Access |
 | --- | --- |
-| actions | read |
+| actions | write |
 | checks | write |
 | contents | write |
 | discussions | write |
@@ -251,6 +251,7 @@ Name: `Art Agent - Living Proof Labs` (29 characters).
 
 | Permission | Access |
 | --- | --- |
+| actions | write |
 | checks | read |
 | contents | write |
 | discussions | write |
@@ -267,6 +268,22 @@ open pull requests. `organization_projects: write` is for moving Art's own
 cards, including using Blocked to request help. `pull_requests: write` does
 not include merge authority, which remains with Rivet after required checks
 pass. The App does not request Administration, Workflows, Pages or Deployments.
+
+### Workflow dispatch and access review
+
+Actions write allows an App to dispatch existing workflows. It is not limited
+to one workflow, and also permits operations such as deleting Actions
+artifacts. GitHub applies the permission to repositories included in the App
+installation. Where the caller can narrow an installation token, request only
+Actions write and the repository needed for that dispatch. Follow the usual
+approval and deployment rules: a Reporter Pages preview replaces the shared
+live site. This grant does not add Workflows, Pages, or Administration access,
+or change repository selection.
+
+See GitHub's [workflow dispatch permission](https://docs.github.com/en/rest/actions/workflows#create-a-workflow-dispatch-event)
+and [artifact deletion permission](https://docs.github.com/en/rest/actions/artifacts#delete-an-artifact).
+The App registration and installation approval remain separate owner steps,
+followed by the [read-only audit](#audit-existing-app-access).
 
 GitHub App names are unique across GitHub and are limited to 34 characters.
 The bot names above are inside that limit. Keep the manifest name on the
