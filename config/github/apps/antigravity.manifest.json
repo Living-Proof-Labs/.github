@@ -1,0 +1,20 @@
+{
+  "name": "Antigravity - Living Proof Labs",
+  "description": "Software engineer for Living Proof Labs. Opens branches and pull requests, comments on pull requests, files issues, edits workflow files, reads continuous integration, and dispatches authorized workflows.",
+  "url": "https://github.com/Living-Proof-Labs/.github",
+  "redirect_url": "http://127.0.0.1:8787/github-app-manifest/callback",
+  "public": false,
+  "default_permissions": {
+    "actions": "write",
+    "checks": "read",
+    "contents": "write",
+    "discussions": "write",
+    "issues": "write",
+    "metadata": "read",
+    "pull_requests": "write",
+    "statuses": "read",
+    "workflows": "write",
+    "organization_projects": "write"
+  },
+  "default_events": []
+}

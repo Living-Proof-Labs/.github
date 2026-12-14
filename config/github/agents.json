@@ -46,6 +46,17 @@
         "app_slug": "art-agent-living-proof-labs",
         "app_id": "5754862"
       }
+    },
+    {
+      "id": "antigravity",
+      "role": "Software engineer",
+      "manifest": "config/github/apps/antigravity.manifest.json",
+      "github_identity": {
+        "commit_name": null,
+        "commit_email": null,
+        "app_slug": null,
+        "app_id": null
+      }
     }
   ]
 }
