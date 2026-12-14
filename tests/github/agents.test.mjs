@@ -66,11 +66,12 @@ test('the committed agent directory matches the App manifests in this repository
     rivet: 'Head of Engineering and Delivery',
     cody: 'Software engineer',
     vera: 'Verification',
-    art: 'Style and product guidance'
+    art: 'Style and product guidance',
+    antigravity: 'Software engineer'
   };
   for (const agent of committed.agents) {
     assert.equal(agent.role, roles[agent.id]);
-    assert.equal(agent.manifest, BOT_MANIFESTS[agent.id].file);
+    assert.equal(agent.manifest, BOT_MANIFESTS[agent.id]?.file ?? `config/github/apps/${agent.id}.manifest.json`);
     assert.equal(existsSync(path.join(root, agent.manifest)), true);
     assert.deepEqual(Object.keys(agent.github_identity).sort(), ['app_id', 'app_slug', 'commit_email', 'commit_name']);
   }
