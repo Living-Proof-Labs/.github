@@ -29,7 +29,8 @@ export function directoryRows(text) {
       listRows.push([line, '', ghLink, rest]);
     }
   }
-  return [...(tableRows.length > 2 ? tableRows.slice(2) : tableRows), ...listRows];
+  const dataTableRows = tableRows[1]?.every((c) => /^:?-{3,}:?$/.test(c)) ? tableRows.slice(2) : tableRows;
+  return [...dataTableRows, ...listRows];
 }
 
 export function slugify(text) {
