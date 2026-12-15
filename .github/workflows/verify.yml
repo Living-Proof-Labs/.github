@@ -73,7 +73,7 @@ jobs:
             -e PREVIEW_CONTENT_DIR=/preview-content \
             -e PREVIEW_COMMIT="${{ github.sha }}" \
             -v "$PWD/publisher:/workspace" -v "$PWD/preview-content:/preview-content:ro" \
-            root-docs bash -eu -c 'task build && mkdir -p artifacts/site/media && cp -a /preview-content/docs/media/. artifacts/site/media/ && task check && task test'
+            root-docs bash -eu -c 'task build && mkdir -p artifacts/site/media && cp -a /preview-content/docs/media/. artifacts/site/media/ && task check && uv run --locked --no-sync python tests/browser.py'
       - if: ${{ !cancelled() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
