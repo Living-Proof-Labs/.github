@@ -52,6 +52,7 @@ const POLICY_KEYS = new Set([
   'pages',
   'required_checks_by_repository',
   'merge_queue_by_repository',
+  'code_owner_review_required_repositories',
   'main_ruleset',
   'pypi_environments'
 ]);
@@ -635,7 +636,7 @@ export async function observe(api, org, name, policy) {
 }
 
 export async function run({ policy, org, repo, dryRun, api, inventory, httpsOnly = false, expectedPlan }) {
-  if (!httpsOnly && (policy.pypi_environments?.length || Object.keys(policy.required_checks_by_repository ?? {}).length || Object.keys(policy.merge_queue_by_repository ?? {}).length)) throw new Error('Repository-specific checks require task github:settings:reconcile -- --dry-run; legacy full-policy apply/preview is unavailable.');
+  if (!httpsOnly && (policy.pypi_environments?.length || Object.keys(policy.required_checks_by_repository ?? {}).length || Object.keys(policy.merge_queue_by_repository ?? {}).length || policy.code_owner_review_required_repositories?.length)) throw new Error('Repository-specific protections require task github:settings:reconcile -- --dry-run; legacy full-policy apply/preview is unavailable.');
   if (inventory && !httpsOnly) throw new Error('--inventory requires HTTPS-only mode.');
   if (inventory) {
     validateInventory(inventory);

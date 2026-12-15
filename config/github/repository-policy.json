@@ -57,6 +57,12 @@
       }
     ]
   },
+  "code_owner_review_required_repositories": [
+    {
+      "repo": "verification-report-template",
+      "reason": "Customer starter repository: the release manager requires an upstream demonstration of the working actions before updating the template."
+    }
+  ],
   "required_checks_by_repository": {
     ".github": {
       "required_status_checks": [

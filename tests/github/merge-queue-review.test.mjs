@@ -203,11 +203,11 @@ describe('Merge-queue review contracts', () => {
   test('unprotected apply paths still refuse to write merge-queue or required-check enrollment', async () => {
     await assert.rejects(
       legacyRun({ policy, org: 'Living-Proof-Labs', repo: '.github', dryRun: true }),
-      /Repository-specific checks require task github:settings:reconcile/,
+      /Repository-specific protections require task github:settings:reconcile/,
     );
     assert.throws(
       () => legacySync({ policy, inventory, flags: { apply: true } }),
-      /Required checks must be applied through the protected inventory reconciliation workflow/,
+      /Repository-specific protections must be applied through the protected inventory reconciliation workflow/,
     );
   });
 
