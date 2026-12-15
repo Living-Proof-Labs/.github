@@ -23,13 +23,13 @@ export function directoryRows(text) {
     if (line.startsWith('|')) {
       tableRows.push(line.slice(1, -1).split(' | ').map((c) => c.trim()));
     } else if (/^- \*\*/.test(line)) {
-      const ghMatch = line.match(/(\[GitHub\]\(https:\/\/github\.com\/Living-Proof-Labs\/[^)]+\))/);
+      const ghMatch = line.match(/(\[[^\]]+\]\(https:\/\/github\.com\/Living-Proof-Labs\/[^)]+\))/);
       const ghLink = ghMatch ? ghMatch[1] : '';
       const rest = ghLink ? line.replace(ghLink, '') : line;
       listRows.push([line, '', ghLink, rest]);
     }
   }
-  return tableRows.length > 2 ? tableRows.slice(2) : listRows;
+  return [...(tableRows.length > 2 ? tableRows.slice(2) : tableRows), ...listRows];
 }
 
 export function slugify(text) {

@@ -279,11 +279,11 @@ test('only manuals under docs.livingprooflabs.com/<repository>/ are paired with 
   const index = path.join(dir, 'docs/index.md');
   const row = (name, gitHubRepo, manualUrl) =>
     `| ${name} | Fixture | [${gitHubRepo}](https://github.com/Living-Proof-Labs/${gitHubRepo}) | [Manual](${manualUrl}) |`;
-  writeFileSync(index, readFileSync(index, 'utf8').replace('| Website |', [
+  writeFileSync(index, readFileSync(index, 'utf8').replace('- **Website**', [
     row('Matching manual', 'paired-test', 'https://docs.livingprooflabs.com/paired-test/'),
     row('Wrong host', 'wrong-host-test', 'https://example.com/wrong-host-test/'),
     row('Wrong path', 'wrong-path-test', 'https://docs.livingprooflabs.com/not-a-directory-repo/'),
-    '| Website |',
+    '- **Website**',
   ].join('\n')));
   const targets = manualTargets(dir);
   assert.ok(targets.some(({ repo, url }) => repo === 'paired-test' && url === 'https://docs.livingprooflabs.com/paired-test/'));
