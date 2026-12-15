@@ -137,6 +137,40 @@
       "repository_selection": "all",
       "repositories": [],
       "scope_reason": "Owner explicitly confirmed all current and future organization repositories on 2026-11-14. This records approved scope, not proof of accepted operation permissions or a completed live audit."
+    },
+    {
+      "agent": "antigravity",
+      "app_id": 6222797,
+      "app_slug": "antigravity-living-proof-labs",
+      "installation_id": 193011598,
+      "manifest": "config/github/apps/antigravity.manifest.json",
+      "permissions": {
+        "actions": "write",
+        "checks": "read",
+        "contents": "write",
+        "discussions": "write",
+        "issues": "write",
+        "metadata": "read",
+        "pull_requests": "write",
+        "statuses": "read",
+        "workflows": "write",
+        "organization_projects": "write"
+      },
+      "justifications": {
+        "actions": "Dispatch explicitly authorized verification and evaluator feedback workflows.",
+        "checks": "Inspect verification checks.",
+        "contents": "Open branches and reviewable code changes.",
+        "discussions": "Participate in organization and repository discussions.",
+        "issues": "File and coordinate work in issues.",
+        "metadata": "Required repository identity access.",
+        "pull_requests": "Open, comment on, and update pull requests. Merge authority remains with Rivet after required checks pass.",
+        "statuses": "Read legacy commit status checks.",
+        "workflows": "Maintain reviewed workflow files.",
+        "organization_projects": "Move and update Antigravity's own cards on the Living Proof Labs Delivery organization project board."
+      },
+      "repository_selection": "all",
+      "repositories": [],
+      "scope_reason": "Owner installed on all current and future organization repositories (installation 193011598). This records approved scope, not proof of accepted operation permissions or a completed live audit."
     }
   ]
 }
