@@ -57,8 +57,8 @@ test('fails when an archived repository is listed in the directory', async () =>
   writeFileSync(
     indexPath,
     readFileSync(indexPath, 'utf8').replace(
-      '| Website |',
-      '| Archived verification | Archived. | [livingproof-verification](https://github.com/Living-Proof-Labs/livingproof-verification) | [Manual](https://docs.livingprooflabs.com/livingproof-verification/) |\n| Website |',
+      '- **Website**',
+      '| Archived verification | Archived. | [livingproof-verification](https://github.com/Living-Proof-Labs/livingproof-verification) | [Manual](https://docs.livingprooflabs.com/livingproof-verification/) |\n- **Website**',
     ),
   );
   const result = await checkLiveManuals(dir, {
