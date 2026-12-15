@@ -187,38 +187,53 @@ Open a project's manual to search that project's documentation.
 New here? Start with the [Quickstart](quickstart.md): one `docker run` from a
 fresh clone to a rendered report. Then find the project for your part of the work.
 
-| Project | Description | Repository | Manual |
-| --- | --- | --- | --- |
-| Robot capability specifications | Write or review capability requirements, conditions and acceptance criteria, plus the robot manifest schema. | [robot-capability-specs](https://github.com/Living-Proof-Labs/robot-capability-specs) | [Manual](https://docs.livingprooflabs.com/robot-capability-specs/) |
-| Evaluator contract | Shared contract definitions at v1.0.0 (`schema/defs.schema.json`). Observable vocabulary and observation bindings remain design work. | [livingproof-evaluator](https://github.com/Living-Proof-Labs/livingproof-evaluator) | [Manual](https://docs.livingprooflabs.com/livingproof-evaluator/) |
-| Health evaluator | Planned robot health evaluation; repository bootstrap in progress, implementation not yet published. | [livingproof-evaluator-health](https://github.com/Living-Proof-Labs/livingproof-evaluator-health) | [Manual](https://docs.livingprooflabs.com/livingproof-evaluator-health/) |
-| Model Context Protocol (MCP) evaluator | Design for asynchronous evaluation of saved verification results; implementation not yet published. | [livingproof-evaluator-mcp](https://github.com/Living-Proof-Labs/livingproof-evaluator-mcp) | [Manual](https://docs.livingprooflabs.com/livingproof-evaluator-mcp/) |
-| Run evaluator | Planned evaluation of run infrastructure and evidence suitability for judging the robot; implementation not yet published. | [livingproof-evaluator-run](https://github.com/Living-Proof-Labs/livingproof-evaluator-run) | [Manual](https://docs.livingprooflabs.com/livingproof-evaluator-run/) |
-| Scenario evaluator | Deterministic per-trial results from observation JSON at v1.2.1. Records observation, manifest, and graded-threshold digests. Gherkin vocabulary, MCAP reading, and bindings remain unfinished. | [livingproof-evaluator-scenario](https://github.com/Living-Proof-Labs/livingproof-evaluator-scenario) | [Manual](https://docs.livingprooflabs.com/livingproof-evaluator-scenario/) |
-| LivingProof | The command-line entry point and its installed plugins. | [livingproof](https://github.com/Living-Proof-Labs/livingproof) | [Manual](https://docs.livingprooflabs.com/livingproof/), [Integrated verification report (mock run)](https://docs.livingprooflabs.com/livingproof/verification-report/) |
-| Health observation | Time-indexed robot wellness and health observation plugin. | [livingproof-health](https://github.com/Living-Proof-Labs/livingproof-health) | [Manual](https://docs.livingprooflabs.com/livingproof-health/) |
-| Common library | Shared version and provenance utilities. | [livingproof-common](https://github.com/Living-Proof-Labs/livingproof-common) | [Manual](https://docs.livingprooflabs.com/livingproof-common/) |
-| MuJoCo simulator | The simulator the delivered robot verification runs in. | [livingproof-sim-mujoco](https://github.com/Living-Proof-Labs/livingproof-sim-mujoco) | [Manual](https://docs.livingprooflabs.com/livingproof-sim-mujoco/) |
-| Gazebo simulator | A second simulator; robot verification support is unfinished. | [livingproof-sim-gazebo](https://github.com/Living-Proof-Labs/livingproof-sim-gazebo) | [Manual](https://docs.livingprooflabs.com/livingproof-sim-gazebo/) |
-| Test worlds | Versioned, engine-neutral robot test worlds. | [livingproof-worlds](https://github.com/Living-Proof-Labs/livingproof-worlds) | [Manual](https://docs.livingprooflabs.com/livingproof-worlds/) |
-| Unitree G1 | Robot package for the Unitree G1 humanoid. | [livingproof-unitree-g1](https://github.com/Living-Proof-Labs/livingproof-unitree-g1) | [Manual](https://docs.livingprooflabs.com/livingproof-unitree-g1/) |
-| Unitree Go1 | Robot package for the Unitree Go1 quadruped. | [livingproof-unitree-go1](https://github.com/Living-Proof-Labs/livingproof-unitree-go1) | [Manual](https://docs.livingprooflabs.com/livingproof-unitree-go1/) |
-| Booster T1 | Robot package for the Booster T1 humanoid. | [livingproof-booster-t1](https://github.com/Living-Proof-Labs/livingproof-booster-t1) | [Manual](https://docs.livingprooflabs.com/livingproof-booster-t1/) |
-| Collaboration guidelines | Shared contribution and engineering standards for every project. | [collaboration-guidelines](https://github.com/Living-Proof-Labs/collaboration-guidelines) | [Manual](https://docs.livingprooflabs.com/collaboration-guidelines/) |
-| Organization directory | This documentation source and the repository inventory. | [.github](https://github.com/Living-Proof-Labs/.github) | [This site](https://docs.livingprooflabs.com/) |
-| Documentation site publisher | Builds and deploys docs.livingprooflabs.com. | [living-proof-labs.github.io](https://github.com/Living-Proof-Labs/living-proof-labs.github.io) | [Maintainer guide](https://github.com/Living-Proof-Labs/living-proof-labs.github.io/blob/main/README.md) |
-| Website | The Living Proof Labs website. | [website](https://github.com/Living-Proof-Labs/website) | [Website](https://livingprooflabs.com/) |
-| Living Proof Verifier | Produces verification results and evidence. | [livingproof-verifier](https://github.com/Living-Proof-Labs/livingproof-verifier) | [Manual](https://docs.livingprooflabs.com/livingproof-verifier/) |
-| Living Proof Reporter | Displays stored results in a browser. | [livingproof-reporter](https://github.com/Living-Proof-Labs/livingproof-reporter) | [Manual](https://docs.livingprooflabs.com/livingproof-reporter/) |
-| Living Proof Results | Defines the result format and storage interface. | [livingproof-results](https://github.com/Living-Proof-Labs/livingproof-results) | [Manual](https://docs.livingprooflabs.com/livingproof-results/) |
-| GitHub Actions results storage | Stores and retrieves results as GitHub Actions artifacts. | [livingproof-results-github-actions](https://github.com/Living-Proof-Labs/livingproof-results-github-actions) | [Manual](https://docs.livingprooflabs.com/livingproof-results-github-actions/) |
-| Verification report template | Starter repository for verifying a robot in simulation and building reports with Living Proof. | [verification-report-template](https://github.com/Living-Proof-Labs/verification-report-template) | Not yet published |
-| Verify Action | Runs verification in GitHub Actions. | [verify-action](https://github.com/Living-Proof-Labs/verify-action) | [Manual](https://docs.livingprooflabs.com/verify-action/) |
-| Report Action | Publishes reports from stored verification results. | [report-action](https://github.com/Living-Proof-Labs/report-action) | [Manual](https://docs.livingprooflabs.com/report-action/) |
-| Release Action | Versions, tags, and creates GitHub releases. | [release-action](https://github.com/Living-Proof-Labs/release-action) | [Manual](https://docs.livingprooflabs.com/release-action/) |
-| PyPI Action | Reusable GitHub Actions to verify and publish PyPI release artifacts. | [pypi-action](https://github.com/Living-Proof-Labs/pypi-action) | [Manual](https://docs.livingprooflabs.com/pypi-action/) |
-| Living Proof Robot | Robot interfaces and deterministic test doubles. | [livingproof-robot](https://github.com/Living-Proof-Labs/livingproof-robot) | [Manual](https://docs.livingprooflabs.com/livingproof-robot/) |
-| Living Proof Sim | Simulator interfaces and deterministic test doubles. | [livingproof-sim](https://github.com/Living-Proof-Labs/livingproof-sim) | [Manual](https://docs.livingprooflabs.com/livingproof-sim/) |
+### Demos, workflows, and CI actions
+
+- **Verification report template** — Starter repository for verifying a robot in simulation and building reports with Living Proof. [Report](https://docs.livingprooflabs.com/verification-report-template/) · [GitHub](https://github.com/Living-Proof-Labs/verification-report-template)
+- **Verify Action** — Runs verification in GitHub Actions. [Docs](https://docs.livingprooflabs.com/verify-action/) · [GitHub](https://github.com/Living-Proof-Labs/verify-action)
+- **Report Action** — Publishes reports from stored verification results. [Docs](https://docs.livingprooflabs.com/report-action/) · [GitHub](https://github.com/Living-Proof-Labs/report-action)
+- **Release Action** — Versions, tags, and creates GitHub releases. [Docs](https://docs.livingprooflabs.com/release-action/) · [GitHub](https://github.com/Living-Proof-Labs/release-action)
+- **PyPI Action** — Reusable GitHub Actions to verify and publish PyPI release artifacts. [Docs](https://docs.livingprooflabs.com/pypi-action/) · [GitHub](https://github.com/Living-Proof-Labs/pypi-action)
+
+### High-level integration and reporting
+
+- **LivingProof** — The command-line entry point and its installed plugins. [Docs](https://docs.livingprooflabs.com/livingproof/) · [Integrated verification report (mock run)](https://docs.livingprooflabs.com/livingproof/verification-report/) · [GitHub](https://github.com/Living-Proof-Labs/livingproof)
+- **Living Proof Verifier** — Produces verification results and evidence. [Docs](https://docs.livingprooflabs.com/livingproof-verifier/) · [GitHub](https://github.com/Living-Proof-Labs/livingproof-verifier)
+- **Living Proof Reporter** — Displays stored results in a browser. [Docs](https://docs.livingprooflabs.com/livingproof-reporter/) · [GitHub](https://github.com/Living-Proof-Labs/livingproof-reporter)
+- **Living Proof Results** — Defines the result format and storage interface. [Docs](https://docs.livingprooflabs.com/livingproof-results/) · [GitHub](https://github.com/Living-Proof-Labs/livingproof-results)
+- **GitHub Actions results storage** — Stores and retrieves results as GitHub Actions artifacts. [Docs](https://docs.livingprooflabs.com/livingproof-results-github-actions/) · [GitHub](https://github.com/Living-Proof-Labs/livingproof-results-github-actions)
+
+### Specifications and robots
+
+- **Robot capability specifications** — Write or review capability requirements, conditions and acceptance criteria, plus the robot manifest schema. [Docs](https://docs.livingprooflabs.com/robot-capability-specs/) · [GitHub](https://github.com/Living-Proof-Labs/robot-capability-specs)
+- **Unitree G1** — Robot package for the Unitree G1 humanoid. [Docs](https://docs.livingprooflabs.com/livingproof-unitree-g1/) · [GitHub](https://github.com/Living-Proof-Labs/livingproof-unitree-g1)
+- **Unitree Go1** — Robot package for the Unitree Go1 quadruped. [Docs](https://docs.livingprooflabs.com/livingproof-unitree-go1/) · [GitHub](https://github.com/Living-Proof-Labs/livingproof-unitree-go1)
+- **Booster T1** — Robot package for the Booster T1 humanoid. [Docs](https://docs.livingprooflabs.com/livingproof-booster-t1/) · [GitHub](https://github.com/Living-Proof-Labs/livingproof-booster-t1)
+- **Living Proof Robot** — Robot interfaces and deterministic test doubles. [Docs](https://docs.livingprooflabs.com/livingproof-robot/) · [GitHub](https://github.com/Living-Proof-Labs/livingproof-robot)
+
+### Evaluators and health
+
+- **Evaluator contract** — Shared contract definitions at v1.0.0 (`schema/defs.schema.json`). Observable vocabulary and observation bindings remain design work. [Docs](https://docs.livingprooflabs.com/livingproof-evaluator/) · [GitHub](https://github.com/Living-Proof-Labs/livingproof-evaluator)
+- **Scenario evaluator** — Deterministic per-trial results from observation JSON at v1.2.1. Records observation, manifest, and graded-threshold digests. Gherkin vocabulary, MCAP reading, and bindings remain unfinished. [Docs](https://docs.livingprooflabs.com/livingproof-evaluator-scenario/) · [GitHub](https://github.com/Living-Proof-Labs/livingproof-evaluator-scenario)
+- **Health evaluator** — Planned robot health evaluation; repository bootstrap in progress, implementation not yet published. [Docs](https://docs.livingprooflabs.com/livingproof-evaluator-health/) · [GitHub](https://github.com/Living-Proof-Labs/livingproof-evaluator-health)
+- **Model Context Protocol (MCP) evaluator** — Design for asynchronous evaluation of saved verification results; implementation not yet published. [Docs](https://docs.livingprooflabs.com/livingproof-evaluator-mcp/) · [GitHub](https://github.com/Living-Proof-Labs/livingproof-evaluator-mcp)
+- **Run evaluator** — Planned evaluation of run infrastructure and evidence suitability for judging the robot; implementation not yet published. [Docs](https://docs.livingprooflabs.com/livingproof-evaluator-run/) · [GitHub](https://github.com/Living-Proof-Labs/livingproof-evaluator-run)
+- **Health observation** — Time-indexed robot wellness and health observation plugin. [Docs](https://docs.livingprooflabs.com/livingproof-health/) · [GitHub](https://github.com/Living-Proof-Labs/livingproof-health)
+
+### Simulators and worlds
+
+- **MuJoCo simulator** — The simulator the delivered robot verification runs in. [Docs](https://docs.livingprooflabs.com/livingproof-sim-mujoco/) · [GitHub](https://github.com/Living-Proof-Labs/livingproof-sim-mujoco)
+- **Gazebo simulator** — A second simulator; robot verification support is unfinished. [Docs](https://docs.livingprooflabs.com/livingproof-sim-gazebo/) · [GitHub](https://github.com/Living-Proof-Labs/livingproof-sim-gazebo)
+- **Test worlds** — Versioned, engine-neutral robot test worlds. [Docs](https://docs.livingprooflabs.com/livingproof-worlds/) · [GitHub](https://github.com/Living-Proof-Labs/livingproof-worlds)
+- **Living Proof Sim** — Simulator interfaces and deterministic test doubles. [Docs](https://docs.livingprooflabs.com/livingproof-sim/) · [GitHub](https://github.com/Living-Proof-Labs/livingproof-sim)
+
+### Shared libraries, standards, and sites
+
+- **Common library** — Shared version and provenance utilities. [Docs](https://docs.livingprooflabs.com/livingproof-common/) · [GitHub](https://github.com/Living-Proof-Labs/livingproof-common)
+- **Collaboration guidelines** — Shared contribution and engineering standards for every project. [Docs](https://docs.livingprooflabs.com/collaboration-guidelines/) · [GitHub](https://github.com/Living-Proof-Labs/collaboration-guidelines)
+- **Organization directory** — This documentation source and the repository inventory. [This site](https://docs.livingprooflabs.com/) · [GitHub](https://github.com/Living-Proof-Labs/.github)
+- **Documentation site publisher** — Builds and deploys docs.livingprooflabs.com. [Maintainer guide](https://github.com/Living-Proof-Labs/living-proof-labs.github.io/blob/main/README.md) · [GitHub](https://github.com/Living-Proof-Labs/living-proof-labs.github.io)
+- **Website** — The Living Proof Labs website. [Website](https://livingprooflabs.com/) · [GitHub](https://github.com/Living-Proof-Labs/website)
 
 Archived reference: [unitree-foxglove-sdk](https://github.com/Living-Proof-Labs/unitree-foxglove-sdk),
 a robot visualization example, remains available for historical reference.

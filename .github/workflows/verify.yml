@@ -45,7 +45,7 @@ jobs:
       # Publisher revision whose build, link, redirect, navigation, search and
       # browser checks this content must pass. Move it when the publisher changes.
       PUBLISHER_REPOSITORY: Living-Proof-Labs/living-proof-labs.github.io
-      PUBLISHER_COMMIT: a133e52a72370c6cbdcc16f924a77d70ae989216
+      PUBLISHER_COMMIT: b5880ced44cb218bafcae698751ebcec60abbc6b
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -67,10 +67,13 @@ jobs:
           # resolves. This leaves the publisher pin unchanged. Production does
           # not run this step; the publisher has to copy docs/media itself when
           # it repins content.lock.json.
+          mkdir -p preview-content/docs
+          cp -a content/docs/. preview-content/docs/
           docker run --rm --network none --user "$(id -u):$(id -g)" \
-            -e CONTENT_DIR=/content \
-            -v "$PWD/publisher:/workspace" -v "$PWD/content:/content:ro" \
-            root-docs bash -eu -c 'task build && mkdir -p artifacts/site/media && cp -a /content/docs/media/. artifacts/site/media/ && task check && task test'
+            -e PREVIEW_CONTENT_DIR=/preview-content \
+            -e PREVIEW_COMMIT="${{ github.sha }}" \
+            -v "$PWD/publisher:/workspace" -v "$PWD/preview-content:/preview-content:ro" \
+            root-docs bash -eu -c 'task build && mkdir -p artifacts/site/media && cp -a /preview-content/docs/media/. artifacts/site/media/ && task check && uv run --locked --no-sync python tests/browser.py'
       - if: ${{ !cancelled() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:

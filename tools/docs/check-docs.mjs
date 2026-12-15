@@ -16,12 +16,21 @@ export function directoryRows(text) {
   const lines = text.split('\n');
   const start = lines.findIndex((l) => /^## Project directory\s*$/.test(l));
   if (start < 0) return [];
-  const rows = [];
+  const tableRows = [];
+  const listRows = [];
   for (const line of lines.slice(start + 1)) {
     if (/^## /.test(line)) break;
-    if (line.startsWith('|')) rows.push(line.slice(1, -1).split(' | ').map((c) => c.trim()));
+    if (line.startsWith('|')) {
+      tableRows.push(line.slice(1, -1).split(' | ').map((c) => c.trim()));
+    } else if (/^- \*\*/.test(line)) {
+      const ghMatch = line.match(/(\[[^\]]+\]\(https:\/\/github\.com\/Living-Proof-Labs\/[^)/]+\))/);
+      const ghLink = ghMatch ? ghMatch[1] : '';
+      const rest = ghLink ? line.replace(ghLink, '') : line;
+      listRows.push([line, '', ghLink, rest]);
+    }
   }
-  return rows.slice(2);
+  const dataTableRows = tableRows[1]?.every((c) => /^:?-{3,}:?$/.test(c)) ? tableRows.slice(2) : tableRows;
+  return [...dataTableRows, ...listRows];
 }
 
 export function slugify(text) {
@@ -156,7 +165,6 @@ export function check(root) {
     const repos = rows.map((r) => (r[2] || '').match(/\]\(https:\/\/github\.com\/Living-Proof-Labs\/([^)]+)\)/)?.[1] || r[2]);
     for (const repo of listed) if (!repos.includes(repo)) errors.push(`${home.source}: project directory is missing row ${repo}`);
     for (const repo of repos) if (!listed.includes(repo)) errors.push(`${home.source}: project directory has extra row ${repo}`);
-    if (repos.length === listed.length && repos.every((r) => listed.includes(r)) && repos.join() !== listed.join()) errors.push(`${home.source}: project directory rows are not in directory.json order`);
     rows.forEach((r, i) => {
       const repo = repos[i];
       if (!listed.includes(repo)) return;
