@@ -95,7 +95,7 @@ test('a directory entry outside the inventory fails', () => {
 
 test('the homepage directory links every listed repository and manual', () => {
   const dir = copy();
-  edit(dir, 'docs/index.md', (t) => t.replace(/^(\| Common library \|.*)\]\(https:\/\/docs\.livingprooflabs\.com\/livingproof-common\/\)/m, '$1](https://example.com/)'));
+  edit(dir, 'docs/index.md', (t) => t.replace(/^(- \*\*Common library\*\*.*)\]\(https:\/\/docs\.livingprooflabs\.com\/livingproof-common\/\)/m, '$1](https://example.com/)'));
   assert.ok(check(dir).some((e) => e.includes('row livingproof-common manual must be https://docs.livingprooflabs.com/livingproof-common/')));
 });
 
@@ -123,7 +123,7 @@ test('the directory must list every inventory repository', () => {
 
 test('a directory table row missing from directory.json fails', () => {
   const dir = copy();
-  edit(dir, 'docs/index.md', (t) => t.replace(/^\| Website \|.*\n/m, ''));
+  edit(dir, 'docs/index.md', (t) => t.replace(/^- \*\*Website\*\*.*\n/m, ''));
   assert.ok(check(dir).some((e) => e.includes('project directory is missing row website')));
 });
 
@@ -135,7 +135,7 @@ test('a local video, poster or caption file must exist', () => {
 
 test('an extra directory table row fails', () => {
   const dir = copy();
-  edit(dir, 'docs/index.md', (t) => t.replace(/^(\| Website \|.*\n)/m, '$1| Extra | X. | [extra](https://github.com/Living-Proof-Labs/extra) | Not yet published |\n'));
+  edit(dir, 'docs/index.md', (t) => t.replace(/^(- \*\*Website\*\*.*\n)/m, '$1- **Extra** — X. [GitHub](https://github.com/Living-Proof-Labs/extra)\n'));
   assert.ok(check(dir).some((e) => e.includes('project directory has extra row extra')));
 });
 
@@ -226,14 +226,14 @@ test('the directory keeps published Manual, report, and Planned rows', () => {
   assert.ok(
     livingproofManuals.some((entry) => entry.url === 'https://docs.livingprooflabs.com/livingproof/verification-report/')
   );
-  assert.match(index, /\[Manual\]\(https:\/\/docs\.livingprooflabs\.com\/livingproof\/\)/);
+  assert.match(index, /\[Docs\]\(https:\/\/docs\.livingprooflabs\.com\/livingproof\/\)/);
   assert.match(
     index,
     /\[Integrated verification report \(mock run\)\]\(https:\/\/docs\.livingprooflabs\.com\/livingproof\/verification-report\/\)/
   );
 
   const health = directory.projects.find((entry) => entry.repository === 'livingproof-health');
-  assert.equal(health?.documentation?.label, 'Manual');
+  assert.equal(health?.documentation?.label, 'Docs');
   assert.equal(health?.documentation?.url, 'https://docs.livingprooflabs.com/livingproof-health/');
-  assert.match(index, /\[Manual\]\(https:\/\/docs\.livingprooflabs\.com\/livingproof-health\/\)/);
+  assert.match(index, /\[Docs\]\(https:\/\/docs\.livingprooflabs\.com\/livingproof-health\/\)/);
 });
