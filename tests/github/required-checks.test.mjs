@@ -7,6 +7,7 @@ import { strengthenRuleset, rulesetPlan, applyRuleset, rulesetReadbackDelays } f
 import { run as legacyRun, validatePolicy } from '../../tools/github/apply-repo-policy.mjs';
 import { run as legacySync } from '../../tools/github/repository-settings.mjs';
 import { verifyResults, verificationJobs } from '../../tools/github/verification-gate.mjs';
+import { annotateRulesets } from '../../tools/github/audit-rulesets.mjs';
 const baseline = JSON.parse(readFileSync(new URL('./fixtures/reconciliation-policy.json', import.meta.url)));
 const checks = () => ({ required_status_checks: [{ context: 'Repository verification gate', integration_id: 15368 }], strict_required_status_checks_policy: true, do_not_enforce_on_create: false });
 const policy = () => ({ ...structuredClone(baseline), required_checks_by_repository: { '.github': checks() } });
@@ -87,6 +88,65 @@ describe('Repository-specific required protection', () => {
   });
 });
 
+describe('Customer-template code-owner protection', () => {
+  const template = 'verification-report-template';
+  const livePolicy = JSON.parse(readFileSync(new URL('../../config/github/repository-policy.json', import.meta.url)));
+  const liveInventory = JSON.parse(readFileSync(new URL('../../config/github/repositories.json', import.meta.url)));
+  const review = ruleset => ruleset.rules.find(rule => rule.type === 'pull_request').parameters;
+
+  test('requires one code-owner approval only for the customer template', () => {
+    validatePolicy(livePolicy);
+    validateRequiredChecks(livePolicy, liveInventory);
+    const wanted = repositoryRuleset(livePolicy, template);
+    assert.equal(review(wanted).required_approving_review_count, 1);
+    assert.equal(review(wanted).require_code_owner_review, true);
+    assert.deepEqual(wanted.bypass_actors, []);
+    assert.deepEqual(wanted.rules.find(rule => rule.type === 'merge_queue').parameters,
+      livePolicy.merge_queue_by_repository[template]);
+    for (const name of liveInventory.repositories.filter(name => name !== template)) {
+      assert.deepEqual(review(repositoryRuleset(livePolicy, name)), review(livePolicy.main_ruleset));
+    }
+    const stricter = structuredClone(wanted);
+    review(stricter).required_approving_review_count = 2;
+    review(stricter).dismiss_stale_reviews_on_push = true;
+    assert.deepEqual(strengthenRuleset(stricter, wanted), strengthenRuleset(null, stricter));
+  });
+
+  test('rejects malformed exceptions and keeps legacy writes disabled', async () => {
+    const entry = { repo: template, reason: 'Customer releases require code-owner review.' };
+    for (const invalid of [{ [template]: true }, [null], [{ ...entry, repo: 'not-registered' }],
+      [{ ...entry, reason: ' ' }], [{ ...entry, bypass: true }], [entry, entry]]) {
+      assert.throws(() => validateRequiredChecks({ ...livePolicy, code_owner_review_required_repositories: invalid }, liveInventory));
+    }
+    const reviewOnly = { ...structuredClone(baseline), code_owner_review_required_repositories: [entry] };
+    const inventory = { schema_version: 1, owner: 'Living-Proof-Labs', repositories: [template] };
+    const api = new Proxy({}, { get() { throw new Error('API must not be called'); } });
+    await assert.rejects(legacyRun({ policy: reviewOnly, org: inventory.owner, dryRun: true, api }), /legacy full-policy/);
+    assert.throws(() => legacySync({ policy: reviewOnly, inventory, flags: { apply: true }, api }), /protected inventory/);
+  });
+
+  test('the read-only audit passes the live shape and reports either missing review safeguard', async () => {
+    const fullName = `Living-Proof-Labs/${template}`;
+    const repo = { id: 1, full_name: fullName, default_branch: 'main', archived: false, disabled: false, visibility: 'public' };
+    const live = { ...repositoryRuleset(livePolicy, template), id: 29164960, source_type: 'Repository', source: fullName };
+    const api = { async get(endpoint) {
+      if (endpoint.endsWith(`/${template}`)) return repo;
+      if (endpoint.includes('/rulesets?') && endpoint.includes('&page=1&')) {
+        return [{ id: live.id, name: live.name, source: live.source, source_type: live.source_type }];
+      }
+      if (endpoint.includes('/rulesets?')) return [];
+      if (endpoint.endsWith(`/rulesets/${live.id}`)) return structuredClone(live);
+      throw new Error('Unexpected read: ' + endpoint);
+    } };
+    const prior = `${fullName}\n  main ruleset: different\n1 difference(s) found; 0 error(s).\n`;
+    assert.match(await annotateRulesets(prior, livePolicy, liveInventory, api), /main ruleset: matches[\s\S]*0 difference/);
+    review(live).required_approving_review_count = 0;
+    assert.match(await annotateRulesets(prior, livePolicy, liveInventory, api), /main ruleset: different[\s\S]*1 difference/);
+    review(live).required_approving_review_count = 1;
+    review(live).require_code_owner_review = false;
+    assert.match(await annotateRulesets(prior, livePolicy, liveInventory, api), /main ruleset: different[\s\S]*1 difference/);
+  });
+});
 describe('Merge-queue enrollment', () => {
   test('queued required checks drop the up-to-date rule and add a merge queue only for the enrolled repository', () => {
     validateRequiredChecks(queuedPolicy(), inventory);

@@ -31,7 +31,28 @@ export function validateMergeQueue(parameters) {
       !intOk(parameters.min_entries_to_merge, 0, 100) ||
       !intOk(parameters.min_entries_to_merge_wait_minutes, 0, 360)) fail('Merge-queue parameters are incomplete or unsupported; no write.');
 }
+function codeOwnerReviewRepositories(policy, inventory) {
+  const entries = policy.code_owner_review_required_repositories;
+  if (entries === undefined) return new Set();
+  const rules = policy.main_ruleset?.rules;
+  if (!Array.isArray(entries) || !Array.isArray(rules) || !rules.some(rule => rule?.type === 'pull_request')) {
+    fail('Code-owner review exceptions require an array and the main pull-request ruleset.');
+  }
+  const repositories = new Set();
+  for (const entry of entries) {
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry) ||
+        Object.keys(entry).some(key => !['repo', 'reason'].includes(key)) ||
+        typeof entry.repo !== 'string' || typeof entry.reason !== 'string' || !entry.reason.trim()) {
+      fail('Code-owner review exceptions require a repository and a reason.');
+    }
+    registeredName(entry.repo, inventory, 'Code-owner review');
+    if (repositories.has(entry.repo)) fail('Duplicate code-owner review repository.');
+    repositories.add(entry.repo);
+  }
+  return repositories;
+}
 export function validateRequiredChecks(policy, inventory) {
+  codeOwnerReviewRepositories(policy, inventory);
   const map = policy.required_checks_by_repository;
   const queues = policy.merge_queue_by_repository;
   if (map === undefined && queues === undefined) return;
@@ -59,6 +80,11 @@ export function validateRequiredChecks(policy, inventory) {
 }
 export function repositoryRuleset(policy, name) {
   const desired = structuredClone(policy.main_ruleset);
+  if (codeOwnerReviewRepositories(policy).has(name)) {
+    const review = desired.rules.find(rule => rule.type === 'pull_request').parameters;
+    review.require_code_owner_review = true;
+    review.required_approving_review_count = Math.max(1, review.required_approving_review_count);
+  }
   const checks = policy.required_checks_by_repository?.[name];
   if (checks) { validateChecks(checks, true); desired.rules.push({ type: 'required_status_checks', parameters: structuredClone(checks) }); }
   const queue = policy.merge_queue_by_repository?.[name];

@@ -9,6 +9,7 @@ import { annotateRulesets } from '../../tools/github/audit-rulesets.mjs';
 import { decide } from '../../tools/github/audit-status.mjs';
 import { runInventory, validateConfiguration, junit, writeSettings, main } from '../../tools/github/reconcile-inventory.mjs';
 import { rulesetPlan, applyRuleset } from '../../tools/github/reconcile-ruleset.mjs';
+import { repositoryRuleset } from '../../tools/github/required-checks.mjs';
 import { GitHubApiError, createGitHubClient } from '../../tools/github/apply-repo-policy.mjs';
 const canonical = JSON.parse(readFileSync(new URL('../../config/github/repositories.json', import.meta.url)));
 const policy = JSON.parse(readFileSync(new URL('./fixtures/reconciliation-policy.json', import.meta.url)));
@@ -317,7 +318,7 @@ test('a final Pages audit detects drift after an earlier successful readback', a
   assert.equal(report.failures, 1); assert.match(JSON.stringify(report.repositories[0].failures), /drift remains/);
 });
 test('saved migration fixture retains unchanged policy fields outside enrollment', () => {
-  const { required_checks_by_repository, merge_queue_by_repository, discussions_enabled_exceptions, pypi_environments, ...unchanged } = JSON.parse(readFileSync(new URL('../../config/github/repository-policy.json', import.meta.url)));
+  const { required_checks_by_repository, merge_queue_by_repository, code_owner_review_required_repositories, discussions_enabled_exceptions, pypi_environments, ...unchanged } = JSON.parse(readFileSync(new URL('../../config/github/repository-policy.json', import.meta.url)));
   assert.deepEqual(unchanged, policy);
 });
 
@@ -352,10 +353,8 @@ test('CLI preview and apply retain parseable complete reports with mocked transp
   const f = fixture(); f.states.livingproof.repo.has_wiki = true;
   // The real CLI reads the enrolled policy; begin with that rule already compliant.
   const enrolledPolicy = JSON.parse(readFileSync(new URL('../../config/github/repository-policy.json', import.meta.url)));
-  const enrolled = enrolledPolicy.required_checks_by_repository;
   f.states['.github'].repo.has_discussions = true;
-  for (const [name, parameters] of Object.entries(enrolled)) f.states[name].ruleset.rules.push({ type: 'required_status_checks', parameters });
-  for (const name of f.inventory.repositories) f.states[name].ruleset.rules.push({ type: 'merge_queue', parameters: enrolledPolicy.merge_queue_by_repository[name] });
+  for (const name of f.inventory.repositories) Object.assign(f.states[name].ruleset, repositoryRuleset(enrolledPolicy, name));
   const directory = mkdtempSync(path.join(tmpdir(), 'inventory-cli-'));
   const planFile = path.join(directory, 'plan.json'), reportFile = path.join(directory, 'report.json'), xmlFile = path.join(directory, 'result.xml');
   let stdout = '', stderr = ''; const requests = [];

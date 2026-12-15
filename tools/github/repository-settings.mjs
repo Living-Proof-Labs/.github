@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // SPDX-License-Identifier: Apache-2.0
 import { repositoryDefaults, validateDiscussionExceptions } from './repository-defaults.mjs';
-import { validateRequiredChecks } from './required-checks.mjs';
+import { repositoryRuleset, validateRequiredChecks } from './required-checks.mjs';
 /** Audit or deliberately apply Living Proof Labs' repository defaults. */
 import { execFileSync } from 'node:child_process';
 import { readFileSync, realpathSync } from 'node:fs';
@@ -297,7 +297,7 @@ function assertVerified(label, state) {
 export function run({ policy, inventory, flags, api = defaultApi, log = console.log }) {
   validateConfig(policy, inventory, flags.repository);
   validateRequiredChecks(policy, inventory);
-  if (flags.apply && (Object.keys(policy.required_checks_by_repository ?? {}).length || Object.keys(policy.merge_queue_by_repository ?? {}).length)) throw new Error('Required checks must be applied through the protected inventory reconciliation workflow.');
+  if (flags.apply && (Object.keys(policy.required_checks_by_repository ?? {}).length || Object.keys(policy.merge_queue_by_repository ?? {}).length || policy.code_owner_review_required_repositories?.length)) throw new Error('Repository-specific protections must be applied through the protected inventory reconciliation workflow.');
   const repositories = flags.repository ? [flags.repository] : inventory.repositories;
   const report = { repositories: [], failures: [] };
   for (const repository of repositories) {
@@ -317,7 +317,7 @@ export function run({ policy, inventory, flags, api = defaultApi, log = console.
           .map((difference) => ({ ...difference, field: `graphql.${difference.field}` }));
       }
       result.immutableReleases = api.immutableState(endpoint);
-      result.mainRuleset = inspectRuleset(api, endpoint, policy.main_ruleset).state;
+      result.mainRuleset = inspectRuleset(api, endpoint, repositoryRuleset(policy, repository)).state;
       let pages;
       let https;
       if (policy.pages) {
