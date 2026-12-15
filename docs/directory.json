@@ -3,6 +3,12 @@
   "description": "Root documentation directory. Every repository must be in config/github/repositories.json; docs/index.md must link each repository and manual in its project directory table.",
   "manuals": [
     {
+      "repository": "verification-report-template",
+      "title": "Verification report template",
+      "url": "https://docs.livingprooflabs.com/verification-report-template/",
+      "scope": "Starter repository for verifying a robot in simulation and building reports with Living Proof"
+    },
+    {
       "repository": "livingproof",
       "title": "LivingProof",
       "url": "https://docs.livingprooflabs.com/livingproof/",
@@ -200,7 +206,7 @@
       "title": "Health observation",
       "summary": "Time-indexed robot wellness and health observation plugin",
       "documentation": {
-        "label": "Manual",
+        "label": "Docs",
         "url": "https://docs.livingprooflabs.com/livingproof-health/"
       }
     },
