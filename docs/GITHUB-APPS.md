@@ -232,6 +232,7 @@ Name: `Vera Agent - Living Proof Labs` (30 characters).
 | metadata | read |
 | pull_requests | write |
 | statuses | read |
+| workflows | write |
 | organization_projects | write |
 
 Vera now has a reviewed installation policy in
@@ -259,6 +260,7 @@ Name: `Art Agent - Living Proof Labs` (29 characters).
 | metadata | read |
 | pull_requests | write |
 | statuses | read |
+| workflows | write |
 | organization_projects | write |
 
 Art now has a reviewed installation policy in
@@ -267,7 +269,8 @@ Art now has a reviewed installation policy in
 open pull requests. `organization_projects: write` is for moving Art's own
 cards, including using Blocked to request help. `pull_requests: write` does
 not include merge authority, which remains with Rivet after required checks
-pass. The App does not request Administration, Workflows, Pages or Deployments.
+pass. `workflows: write` matches Cody, per the owner request of 16 December
+2026. The App does not request Administration, Pages or Deployments.
 
 ### Workflow dispatch and access review
 
@@ -800,14 +803,14 @@ listed for reference only.
 | App | Changes needed to reach the target | Docs drift |
 | --- | --- | --- |
 | Rivet | None | None |
-| Cody | Actions read to write | Manifest and policy say Actions write; live is read |
-| Vera | Actions read to write; add Workflows write | Manifest and policy say Actions write; live is read |
-| Art | Add Actions write; add Workflows write | Manifest and policy say Actions write; live has no Actions |
+| Cody | Actions read to write | Live Actions is read |
+| Vera | Actions read to write; add Workflows write | Live Actions is read; live has no Workflows |
+| Art | Add Actions write; add Workflows write | Live has no Actions or Workflows |
 | Antigravity | Not a target of this change | Manifest and policy say Discussions write; live has none |
 
-The Vera and Art manifests and policies do not yet request Workflows write.
-Update them, together with the validator's expected permission sets, in the
-same follow-up that records the accepted grants.
+The Vera and Art manifests and policies now request Workflows write, so every
+team bot manifest meets the target. The live gaps above remain until the owner
+steps below are done.
 
 Updating this document or the policy changes no live permissions. For each
 App with a gap, the App owner opens Settings, Developer settings, GitHub Apps,

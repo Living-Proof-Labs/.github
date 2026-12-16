@@ -81,7 +81,7 @@ test('versioned manifests match the least-privilege bot sets', () => {
     const permissions = BOT_MANIFESTS[bot].permissions;
     assert.equal(Object.hasOwn(permissions, 'administration'), false);
     assert.equal(Object.hasOwn(permissions, 'pages'), false);
-    assert.equal(Object.hasOwn(permissions, 'workflows'), bot === 'cody');
+    assert.equal(permissions.workflows, 'write');
     assert.equal(Object.hasOwn(permissions, 'deployments'), false);
   }
   assert.equal(BOT_MANIFESTS.art.permissions.contents, 'write');
@@ -102,7 +102,8 @@ test('versioned manifests match the least-privilege bot sets', () => {
   assert.equal(BOT_MANIFESTS.vera.permissions.contents, 'write');
   assert.equal(BOT_MANIFESTS.vera.permissions.organization_projects, 'write');
   assert.equal(Object.hasOwn(BOT_MANIFESTS.vera.permissions, 'deployments'), false);
-  assert.equal(Object.hasOwn(BOT_MANIFESTS.vera.permissions, 'workflows'), false);
+  assert.equal(BOT_MANIFESTS.vera.permissions.workflows, 'write');
+  assert.equal(BOT_MANIFESTS.art.permissions.workflows, 'write');
   const rivet = BOT_MANIFESTS.rivet.permissions;
   assert.equal(rivet.administration, undefined);
   assert.equal(rivet.pages, 'write');
