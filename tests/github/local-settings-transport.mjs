@@ -9,7 +9,8 @@ export function response(resource, { method = 'GET', body, mode = process.env.SE
   if (process.env.SETTINGS_REQUEST_LOG) appendFileSync(process.env.SETTINGS_REQUEST_LOG, `${method} ${resource}\n`);
   const url = new URL(resource, 'https://api.github.com/');
   if (url.origin !== 'https://api.github.com') throw new Error(`Forbidden host: ${url.origin}`);
-  if (url.pathname === '/rate_limit') return {resources:{core:{remaining:60,limit:60,reset:2000000000}}};
+  // An authenticated job-token budget: the audit reads PyPI environments only with a token.
+  if (url.pathname === '/rate_limit') return {resources:{core:{remaining:5000,limit:5000,reset:2000000000}}};
   if (url.pathname === '/graphql') {
     if (!/^query\b/.test(body.query.trim())) throw new Error('Mutation forbidden');
     return { data: { repository: { id: `NODE_${body.variables.name ?? body.variables.repository}`, hasSponsorshipsEnabled: mode === 'drift' } } };
