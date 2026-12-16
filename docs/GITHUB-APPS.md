@@ -740,29 +740,82 @@ a key anywhere.
 
 `config/github/app-access.json` is the reviewed desired state for existing Apps.
 Registration discovery automatically reads every `config/github/apps/*.manifest.json`.
-Rivet, Cody, Vera and Art have reviewed installation policies.
+Rivet, Cody, Vera, Art and Antigravity have reviewed installation policies.
 It records registration and installation identifiers, exact permissions with
-justifications, and repository selection. All four entries record all-repository
-coverage. Cody's installation is `181820269`, Vera's is `181822506`, and Art's
-is `181823499`. Aaron confirmed Cody and Art's all-current-and-future-repository
+justifications, and repository selection. All five entries record all-repository
+coverage. Cody's installation is `181820269`, Vera's is `181822506`, Art's
+is `181823499`, and Antigravity's is `193011598`.
+Aaron confirmed Cody and Art's all-current-and-future-repository
 scope on 2026-11-14. This records approved scope, not independently verified
 accepted operation grants. The manifest and validator must match each policy.
 
-Owner installation settings read on 2026-11-14 showed all-repository coverage
-for Cody, Vera and Art, but these desired permission additions remained absent:
+### Permission target and live readback, 16 December 2026
 
-| Agent | Additional desired grants | Functional need |
+Target: every team bot App (Rivet, Cody, Vera and Art) holds at least Cody's
+manifest permission set, Actions write included, because team reports now rely
+on Actions. Grants above that set stay (Rivet's Pages write and Deployments
+read, Vera's Checks write). The target set is:
+
+| Permission | Access |
+| --- | --- |
+| actions | write |
+| checks | read |
+| contents | write |
+| discussions | write |
+| issues | write |
+| metadata | read |
+| pull_requests | write |
+| statuses | read |
+| workflows | write |
+| organization_projects | write |
+
+Rivet read each App's registration permissions with `GET /apps/{app_slug}`
+on 16 December 2026, using its installation token. Without a token that
+endpoint returns 404 for these private Apps. Every App has no webhook events.
+Rivet's installation-accepted permissions, read from its own token response,
+match its registration. Other installations' accepted permissions need
+organization Administration read, which Rivet does not have, so they are
+unverified. Repository selection is `all` in
+[`config/github/app-access.json`](../config/github/app-access.json) for every
+App; only Rivet's coverage was observed directly.
+
+| Permission | Rivet 5723603 | Cody 5754786 | Vera 5754857 | Art 5754862 | Antigravity 6222797 |
+| --- | --- | --- | --- | --- | --- |
+| actions | write | **read** | **read** | **none** | write |
+| checks | read | read | write | read | read |
+| contents | write | write | write | write | write |
+| discussions | write | write | write | write | **none** |
+| issues | write | write | write | write | write |
+| metadata | read | read | read | read | read |
+| pull_requests | write | write | write | write | write |
+| statuses | read | read | read | read | read |
+| workflows | write | write | **none** | **none** | write |
+| organization_projects | write | write | write | write | write |
+| pages | write | none | none | none | none |
+| deployments | read | none | none | none | none |
+
+Bold cells are below the target. Antigravity belongs to another team and is
+listed for reference only.
+
+| App | Changes needed to reach the target | Docs drift |
 | --- | --- | --- |
-| Cody | Commit statuses read; organization Projects write | Read legacy check results; update own delivery cards and request help through Blocked |
-| Vera | Checks write; Contents write; Commit statuses read; organization Projects write | Publish verification checks; contribute automated tests; read legacy results; advance verification cards |
-| Art | Checks read; Contents write; Commit statuses read; organization Projects write | Inspect verification; propose specs and design files through branches and pull requests; read legacy results; update own delivery cards |
+| Rivet | None | None |
+| Cody | Actions read to write | Manifest and policy say Actions write; live is read |
+| Vera | Actions read to write; add Workflows write | Manifest and policy say Actions write; live is read |
+| Art | Add Actions write; add Workflows write | Manifest and policy say Actions write; live has no Actions |
+| Antigravity | Not a target of this change | Manifest and policy say Discussions write; live has none |
 
-These are desired grants from PRs #91 and #93, not proof of owner acceptance.
-Updating this policy changes no live permissions. Obtain explicit approval for
-additional grants, update the App registration and accept its installation
-permission update, then run a fresh read-only audit bound to the merged policy
-revision. Bot-authored comments prove working identities, not permission parity.
-Keep issue #57 open until that evidence is complete. Preserve Rivet; do not
+The Vera and Art manifests and policies do not yet request Workflows write.
+Update them, together with the validator's expected permission sets, in the
+same follow-up that records the accepted grants.
+
+Updating this document or the policy changes no live permissions. For each
+App with a gap, the App owner opens Settings, Developer settings, GitHub Apps,
+the App, then Permissions & events, raises the permissions above, and saves
+with Save changes. An organization owner then accepts the update under
+organization Settings, GitHub Apps, the App's Configure page, using the
+Review request banner. Run a fresh read-only audit after both steps. Keep
+issue #57 open until that evidence is complete. Preserve Rivet; do not
 recreate the deleted Keel App.
 
 ```sh
