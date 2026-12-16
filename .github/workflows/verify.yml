@@ -289,4 +289,4 @@ jobs:
     if: ${{ !cancelled() && needs.verification-gate.result == 'success' && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
     permissions:
       contents: write
-    uses: Living-Proof-Labs/release-action/.github/workflows/semantic-release.yml@v1.5.7
+    uses: Living-Proof-Labs/release-action/.github/workflows/semantic-release.yml@v1.5.15
