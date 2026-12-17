@@ -26,6 +26,7 @@
     "livingproof-verifier",
     "livingproof-worlds",
     "pypi-action",
+    "release-qualification",
     "release-action",
     "report-action",
     "robot-capability-specs",

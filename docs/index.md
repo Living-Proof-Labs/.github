@@ -188,6 +188,7 @@ and open its report. Then find the project for your part of the work.
 
 ### Demos, workflows, and CI actions
 
+- **Release qualification** — Qualifies release candidates across robot, simulation, and scenario combinations before template promotion. Not yet published · [GitHub](https://github.com/Living-Proof-Labs/release-qualification)
 - **Verification report template** — Starter repository for verifying a robot in simulation and building reports with Living Proof. [Report](https://docs.livingprooflabs.com/verification-report-template/) · [GitHub](https://github.com/Living-Proof-Labs/verification-report-template)
 - **Verify Action** — Runs verification in GitHub Actions. [Docs](https://docs.livingprooflabs.com/verify-action/) · [GitHub](https://github.com/Living-Proof-Labs/verify-action)
 - **Report Action** — Publishes reports from stored verification results. [Docs](https://docs.livingprooflabs.com/report-action/) · [GitHub](https://github.com/Living-Proof-Labs/report-action)

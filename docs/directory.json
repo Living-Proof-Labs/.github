@@ -303,6 +303,11 @@
       "summary": "Starter repository for verifying a robot in simulation and building reports with Living Proof."
     },
     {
+      "repository": "release-qualification",
+      "title": "Release qualification",
+      "summary": "Qualifies release candidates across robot, simulation, and scenario combinations before template promotion."
+    },
+    {
       "repository": "verify-action",
       "title": "Verify Action",
       "summary": "Runs verification in GitHub Actions."
