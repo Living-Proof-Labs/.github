@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { chmodSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -26,6 +26,11 @@ test('tools/task.sh and tools/with-node.sh work with PATH-provided task and Node
   const temp = mkdtempSync(path.join(tmpdir(), 'devcontainer-tools-'));
   t.after(() => rmSync(temp, { recursive: true, force: true }));
 
+  const tempTools = path.join(temp, 'tools');
+  mkdirSync(tempTools, { recursive: true });
+  copyFileSync(new URL('tools/task.sh', root), path.join(tempTools, 'task.sh'));
+  copyFileSync(new URL('tools/with-node.sh', root), path.join(tempTools, 'with-node.sh'));
+
   const bin = path.join(temp, 'bin');
   mkdirSync(bin, { recursive: true });
   const fakeTask = path.join(bin, 'task');
@@ -40,10 +45,9 @@ test('tools/task.sh and tools/with-node.sh work with PATH-provided task and Node
   chmodSync(fakeNode, 0o755);
 
   const env = { ...process.env, PATH: `${bin}:${process.env.PATH ?? ''}` };
-  const repoPath = root.pathname;
 
   const taskResult = spawnSync('bash', ['tools/task.sh', '--version'], {
-    cwd: repoPath,
+    cwd: temp,
     env,
     encoding: 'utf8',
   });
@@ -51,7 +55,7 @@ test('tools/task.sh and tools/with-node.sh work with PATH-provided task and Node
   assert.equal(taskResult.stdout.trim(), 'task:--version');
 
   const nodeResult = spawnSync('bash', ['tools/with-node.sh', 'node', '-e', 'ok'], {
-    cwd: repoPath,
+    cwd: temp,
     env,
     encoding: 'utf8',
   });
@@ -64,7 +68,7 @@ test('tools/task.sh and tools/with-node.sh work with PATH-provided task and Node
     { mode: 0o755 },
   );
   const oldNodeResult = spawnSync('bash', ['tools/with-node.sh', 'node', '-e', 'ok'], {
-    cwd: repoPath,
+    cwd: temp,
     env,
     encoding: 'utf8',
   });
