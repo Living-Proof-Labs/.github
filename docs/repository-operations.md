@@ -10,12 +10,13 @@ credential and environment configuration.
 | Task | Use |
 | --- | --- |
 | `task` | List organization operations |
-| `task setup` | Install pinned local Node and Task on supported Debian hosts |
+| `task setup` | Install pinned local Node on supported Debian hosts |
 | `bash tools/task.sh verify` | Validate the inventory and run unit tests |
 | `task github:settings:report` | Read-only report; existing drift does not change its exit status |
 | `task github:settings:check` | Read-only audit; drift or unverified state fails |
 
-If Task is absent, use `bash tools/setup.sh` once and then
+In the shared devcontainer, Task and Node 24 are already installed. On a host
+without Node 24, run `bash tools/setup.sh` once and then `task <task>` or
 `bash tools/task.sh <task>`. Tools stay in `.tools/`; setup neither uses
 `sudo` nor changes a shell profile.
 

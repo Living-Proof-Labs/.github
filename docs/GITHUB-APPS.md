@@ -147,12 +147,10 @@ secrets; they are not part of this no-secret browser procedure.
 
 ## Checkout
 
-From the repository root of that checkout, install the pinned Node and Task.
-`task setup` runs `bash tools/setup.sh`. When the `task` command is not
-installed, run `bash tools/setup.sh` directly. That script installs Node and
-Task under `.tools` and does not need `sudo`. Repository tasks then go through
-`bash tools/task.sh`, which is the pinned Task even when a `task` command is
-absent from `PATH`.
+From the repository root of that checkout, ensure Task and Node 24 are available:
+use the shared devcontainer (which provides both), or install Task and run
+`task setup` (`bash tools/setup.sh`) to install pinned Node under `.tools`
+without `sudo`. Repository tasks then go through `task` or `bash tools/task.sh`.
 
 ```sh
 bash tools/setup.sh

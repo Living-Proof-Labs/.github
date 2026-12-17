@@ -144,8 +144,12 @@ test('the workflow report task keeps failing-plan artifacts pure JSON under GitH
   cpSync(path.join(root, 'Taskfile.yml'), path.join(temporary, 'Taskfile.yml'));
   // Exercise the real pinned Task binary and the real planner without network
   // or credentials. The local Node wrapper avoids copying an entire runtime.
-  const task = readdirSync(path.join(root, '.tools')).map(name => path.join(root, '.tools', name, 'task')).find(existsSync);
-  assert.ok(task, 'Run task setup before testing the workflow entry point.');
+  const toolsDir = path.join(root, '.tools');
+  const task = (existsSync(toolsDir)
+    ? readdirSync(toolsDir).map(name => path.join(toolsDir, name, 'task')).find(existsSync)
+    : undefined)
+    ?? (process.env.PATH ?? '').split(path.delimiter).map(dir => path.join(dir, 'task')).find(existsSync);
+  assert.ok(task, 'Install Task or run inside the devcontainer before testing the workflow entry point.');
   const bin = path.join(temporary, '.tools', 'fixture', 'bin');
   mkdirSync(bin, { recursive: true });
   writeFileSync(path.join(bin, 'node'), `#!/bin/sh\nexec '${process.execPath}' "$@"\n`, { mode: 0o700 });
