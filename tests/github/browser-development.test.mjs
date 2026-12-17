@@ -36,12 +36,14 @@ test('Dockerfile uses pinned MCR Playwright noble base, pinned uv, checksummed T
   assert.equal(readPlaywrightVersionFromDockerfile(dockerfile), '1.66.0');
 });
 
-test('Renovate customManagers match TASK_VERSION and NODE_VERSION in Dockerfile and constrain Node 24', () => {
+test('Renovate customManagers match TASK_VERSION and NODE_VERSION in Dockerfile and browser-development in verify.yml', () => {
   const dockerfile = read('Dockerfile');
+  const verify = read('.github/workflows/verify.yml');
+  const devcontainer = JSON.parse(read('.devcontainer/devcontainer.json'));
   const renovate = JSON.parse(read('renovate.json'));
   assert.ok(renovate.enabledManagers.includes('dockerfile'));
   assert.ok(renovate.enabledManagers.includes('custom.regex'));
-  assert.equal(renovate.customManagers.length, 2);
+  assert.equal(renovate.customManagers.length, 3);
 
   const taskManager = renovate.customManagers.find(m => m.depNameTemplate === 'go-task/task');
   assert.equal(taskManager.datasourceTemplate, 'github-releases');
@@ -55,6 +57,17 @@ test('Renovate customManagers match TASK_VERSION and NODE_VERSION in Dockerfile 
   assert.match('Dockerfile', new RegExp(nodeManager.managerFilePatterns[0].slice(1, -1)));
   const nodeMatch = dockerfile.match(new RegExp(nodeManager.matchStrings[0], 'm'));
   assert.match(nodeMatch?.groups?.currentValue ?? '', /^24\.\d+\.\d+$/);
+
+  const docsPreviewManager = renovate.customManagers.find(
+    m => m.managerFilePatterns?.[0] === '/^\\.github/workflows/verify\\.yml$/',
+  );
+  assert.ok(docsPreviewManager);
+  assert.equal(docsPreviewManager.datasourceTemplate, 'docker');
+  const previewMatches = [...verify.matchAll(new RegExp(docsPreviewManager.matchStrings[0], 'g'))];
+  assert.equal(previewMatches.length, 1);
+  const { depName, currentValue, currentDigest } = previewMatches[0].groups;
+  assert.equal(depName, 'ghcr.io/living-proof-labs/browser-development');
+  assert.equal(devcontainer.image, `${depName}:${currentValue}@${currentDigest}`);
 
   const nodeRule = renovate.packageRules.find(
     r => r.matchPackageNames?.includes('node') && r.matchFileNames?.includes('Dockerfile'),
@@ -524,4 +537,25 @@ test('verify.yml builds multi-arch candidates offline, verifies GHCR anonymously
   assert.match(verify, /docker buildx imagetools inspect "\$\{tag_ref\}"/);
   assert.match(verify, /docker pull "\$\{IMAGE_REF\}"/);
   assert.equal(read('.dockerignore'), '*\n');
+});
+
+test('verify.yml docs-preview runs offline in published browser-development without docker build', () => {
+  const verify = read('.github/workflows/verify.yml');
+  const devcontainer = JSON.parse(read('.devcontainer/devcontainer.json'));
+  const start = verify.indexOf('\n  docs-preview:\n');
+  assert.notEqual(start, -1);
+  const rest = verify.slice(start + 1);
+  const nextJob = rest.search(/\n  [a-z0-9-]+:\n/);
+  const block = nextJob === -1 ? rest : rest.slice(0, nextJob);
+
+  assert.match(block, /^    name: Organization docs preview \(publisher build and checks\)$/m);
+  assert.match(block, /^      PUBLISHER_COMMIT: [0-9a-f]{40}$/m);
+  assert.match(block, new RegExp(`^      BROWSER_DEVELOPMENT_IMAGE: ${devcontainer.image.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'm'));
+  assert.doesNotMatch(block, /docker build/);
+  assert.doesNotMatch(block, /root-docs/);
+  assert.match(block, /UV_PROJECT_ENVIRONMENT=\/tmp\/docs-venv/);
+  assert.match(block, /task setup/);
+  assert.match(block, /--network none/);
+  assert.match(block, /"\$RUNNER_TEMP\/docs-venv:\/tmp\/docs-venv:ro"/);
+  assert.match(block, /cp -a \/preview-content\/docs\/media\/\. artifacts\/site\/media\/ && task check && uv run --locked --no-sync python tests\/browser\.py/);
 });
