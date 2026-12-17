@@ -343,25 +343,31 @@ describe('Ruleset create readback', () => {
 });
 
 describe('Complete verification gate', () => {
-  const evidence = event => Object.fromEntries(verificationJobs.map(job => [job, { result: (job === 'pypi-reconcile' && event !== 'push') || (job === 'trusted-repository-settings' && (event === 'pull_request' || event === 'merge_group')) || (job === 'repository-settings' && event !== 'pull_request' && event !== 'merge_group') ? 'skipped' : 'success' }]));
+  const evidence = (event, imageChanged = 'true') => Object.fromEntries(verificationJobs.map(job => [job, { result: (job === 'pypi-reconcile' && event !== 'push') || (job === 'browser-development' && imageChanged !== 'true') || (job === 'trusted-repository-settings' && (event === 'pull_request' || event === 'merge_group')) || (job === 'repository-settings' && event !== 'pull_request' && event !== 'merge_group') ? 'skipped' : 'success' }]));
   for (const event of ['pull_request', 'merge_group', 'push', 'schedule', 'workflow_dispatch']) {
-    test(`${event}: only documented event-specific skips pass`, () => verifyResults(evidence(event), event));
-    for (const result of ['failure', 'cancelled', 'skipped', 'neutral', undefined]) test(`${event}: ${result ?? 'missing'} applicable evidence fails`, () => {
-      for (const job of verificationJobs.filter(j => evidence(event)[j].result === 'success')) {
-        const needs = evidence(event); needs[job].result = result; assert.throws(() => verifyResults(needs, event));
-      }
-    });
+    for (const imageChanged of ['true', 'false']) {
+      test(`${event} (imageChanged=${imageChanged}): only documented event-specific skips pass`, () => verifyResults(evidence(event, imageChanged), event, { imageChanged }));
+      for (const result of ['failure', 'cancelled', 'skipped', 'neutral', undefined]) test(`${event} (imageChanged=${imageChanged}): ${result ?? 'missing'} applicable evidence fails`, () => {
+        for (const job of verificationJobs.filter(j => evidence(event, imageChanged)[j].result === 'success')) {
+          const needs = evidence(event, imageChanged); needs[job].result = result; assert.throws(() => verifyResults(needs, event, { imageChanged }));
+        }
+      });
+    }
   }
-  test('missing, extra jobs, unsupported events and invalid JSON-shaped evidence fail', () => {
-    const needs = evidence('pull_request'); delete needs.verify; assert.throws(() => verifyResults(needs, 'pull_request'));
-    assert.throws(() => verifyResults({...evidence('pull_request'), extra: {result:'success'}}, 'pull_request'));
-    for (const needs of [null, [], {}]) assert.throws(() => verifyResults(needs, 'pull_request'));
-    assert.throws(() => verifyResults(evidence('push'), 'issue_comment'));
+  test('missing, extra jobs, unsupported events, invalid imageChanged and invalid JSON-shaped evidence fail', () => {
+    const needs = evidence('pull_request'); delete needs.verify; assert.throws(() => verifyResults(needs, 'pull_request', { imageChanged: 'true' }));
+    assert.throws(() => verifyResults({...evidence('pull_request'), extra: {result:'success'}}, 'pull_request', { imageChanged: 'true' }));
+    for (const bad of [null, [], {}]) assert.throws(() => verifyResults(bad, 'pull_request', { imageChanged: 'true' }));
+    assert.throws(() => verifyResults(evidence('push'), 'issue_comment', { imageChanged: 'true' }));
+    for (const badFlag of [undefined, '', 'yes']) assert.throws(() => verifyResults(evidence('push'), 'push', { imageChanged: badFlag }));
+    assert.throws(() => verifyResults(evidence('push', 'false'), 'push', { imageChanged: 'true' }));
+    assert.throws(() => verifyResults(evidence('push', 'true'), 'push', { imageChanged: 'false' }));
   });
-  test('workflow aggregate always runs and consumes every other job', () => {
-    // The release job is not verification evidence: it runs after the gate (tests/github/release-workflow.test.mjs).
+  test('workflow aggregate always runs and consumes every other verification job', () => {
+    // Release and post-release image publish/verify jobs are not verification evidence: they run after the gate.
+    const postGateJobs = ['verification-gate', 'release', 'publish-browser-development', 'verify-browser-development', 'publish-browser-development-release'];
     const workflow = readFileSync(new URL('../../.github/workflows/verify.yml', import.meta.url), 'utf8');
-    const jobs = [...workflow.matchAll(/^  ([\w-]+):$/gm)].map(m => m[1]).filter(j => j !== 'verification-gate' && j !== 'release' && !['pull_request','merge_group','push','schedule','workflow_dispatch'].includes(j));
+    const jobs = [...workflow.matchAll(/^  ([\w-]+):$/gm)].map(m => m[1]).filter(j => !postGateJobs.includes(j) && !['pull_request','merge_group','push','schedule','workflow_dispatch'].includes(j));
     assert.deepEqual(jobs.sort(), [...verificationJobs].sort());
     const gate = workflow.split('  verification-gate:')[1];
     assert.match(gate, /if: always\(\)/); assert.match(gate, /toJSON\(needs\)/);

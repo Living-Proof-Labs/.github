@@ -253,10 +253,76 @@ jobs:
           path: artifacts/settings-scenarios.xml
           retention-days: 14
           if-no-files-found: error
+  browser-development-changes:
+    name: Detect browser-development image changes
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    outputs:
+      changed: ${{ steps.detect.outputs.changed }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24.24.0'
+      - id: detect
+        name: Check Dockerfile and browser-development tool diffs
+        run: node tools/browser-development/image-changed.mjs
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          MERGE_BASE: ${{ github.event.merge_group.base_sha }}
+          BEFORE_SHA: ${{ github.event.before }}
+          HEAD_SHA: ${{ github.sha }}
+  browser-development:
+    name: Build and smoke-test browser-development
+    needs: browser-development-changes
+    if: ${{ needs.browser-development-changes.outputs.changed == 'true' }}
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24.24.0'
+      - name: Build candidate image and run offline Chromium smoke test
+        run: bash tools/browser-development/build-candidate.sh
+        env:
+          ARCH: ${{ matrix.arch }}
+          GITHUB_SHA: ${{ github.sha }}
+          GITHUB_SERVER_URL: ${{ github.server_url }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: browser-development-${{ github.sha }}-${{ matrix.arch }}
+          path: |
+            artifacts/browser-development-candidate/${{ matrix.arch }}.tar.gz
+            artifacts/browser-development-candidate/${{ matrix.arch }}.sha256
+            artifacts/browser-development-candidate/${{ matrix.arch }}.json
+            artifacts/browser-development-candidate/${{ matrix.arch }}.meta.json
+          retention-days: 7
+          if-no-files-found: error
   verification-gate:
     name: Repository verification gate
     if: always()
-    needs: [verify, docs-preview, repository-settings, trusted-repository-settings, app-bootstrap-tests, settings-scenarios, pypi-reconcile]
+    needs: [verify, docs-preview, repository-settings, trusted-repository-settings, app-bootstrap-tests, settings-scenarios, browser-development-changes, browser-development, pypi-reconcile]
+    outputs:
+      image-changed: ${{ steps.gate.outputs.image-changed }}
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -269,9 +335,11 @@ jobs:
           node-version: '24.24.0'
       - name: Require complete successful verification evidence
         run: node tools/github/verification-gate.mjs
+        id: gate
         env:
           VERIFICATION_NEEDS: ${{ toJSON(needs) }}
           VERIFICATION_EVENT: ${{ github.event_name }}
+          BROWSER_IMAGE_CHANGED: ${{ needs.browser-development-changes.outputs.changed }}
   release:
     name: Publish repository release
     # Publish a semantic tag and GitHub Release only for a push to main whose
@@ -284,9 +352,131 @@ jobs:
     # dispatches are excluded by the event test. A repeat run on an already
     # tagged commit publishes nothing: the shared engine never moves or
     # recreates a tag. Publishing never runs apply-repository-settings and
-    # grants no environment approval; see RELEASING.md.
+    # grants no environment approval; see RELEASING.md. When browser-development
+    # changed, keep the release as a draft until the multi-arch image publishes.
     needs: verification-gate
     if: ${{ !cancelled() && needs.verification-gate.result == 'success' && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
     permissions:
       contents: write
     uses: Living-Proof-Labs/release-action/.github/workflows/semantic-release.yml@v1.5.15
+    with:
+      draft-release: ${{ needs.verification-gate.outputs.image-changed == 'true' }}
+  publish-browser-development:
+    name: Publish browser-development image
+    needs: [verification-gate, release]
+    if: ${{ !cancelled() && needs.verification-gate.result == 'success' && needs.verification-gate.outputs.image-changed == 'true' && needs.release.result == 'success' && needs.release.outputs.draft-created == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    concurrency:
+      group: publish-browser-development
+      cancel-in-progress: false
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      version: ${{ steps.publish.outputs.version }}
+      digest: ${{ steps.publish.outputs.digest }}
+      reference: ${{ steps.publish.outputs.reference }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24.24.0'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: browser-development-${{ github.sha }}-amd64
+          path: artifacts/browser-development-candidate
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: browser-development-${{ github.sha }}-arm64
+          path: artifacts/browser-development-candidate
+      - id: publish
+        name: Publish multi-arch browser-development image to GHCR
+        run: bash tools/browser-development/publish.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_ACTOR: ${{ github.actor }}
+          RELEASE_TAG: ${{ needs.release.outputs.git-tag }}
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: browser-development-image
+          path: |
+            artifacts/browser-development-image.json
+            artifacts/browser-development-notes.md
+            artifacts/SHA256SUMS
+          retention-days: 14
+          if-no-files-found: error
+  verify-browser-development:
+    name: Verify published browser-development image
+    needs: [release, publish-browser-development]
+    if: ${{ !cancelled() && needs.publish-browser-development.result == 'success' && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24.24.0'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: browser-development-image
+          path: artifacts
+      - name: Anonymously pull published multi-arch image and verify tag, digest, and offline Chromium smoke test
+        run: |
+          docker logout ghcr.io >/dev/null 2>&1 || true
+          tag_ref="$(node -e "const d = JSON.parse(require('node:fs').readFileSync('artifacts/browser-development-image.json', 'utf8')); console.log(d.image + ':' + d.version)")"
+          resolved_digest="$(docker buildx imagetools inspect "${tag_ref}" --format '{{json .Manifest}}' | node -e "const m = JSON.parse(require('node:fs').readFileSync(0, 'utf8')); process.stdout.write(m.digest)")"
+          test "${resolved_digest}" = "${EXPECTED_DIGEST}"
+          docker pull "${IMAGE_REF}"
+          actual_arch="$(docker image inspect --format '{{.Architecture}}' "${IMAGE_REF}")"
+          test "${actual_arch}" = "${EXPECTED_ARCH}"
+          playwright_version="$(node -e "console.log(JSON.parse(require('node:fs').readFileSync('artifacts/browser-development-image.json', 'utf8')).playwright_version)")"
+          docker run --rm --network none \
+            -e "EXPECTED_PLAYWRIGHT_VERSION=${playwright_version}" \
+            -v "$PWD/tools/browser-development/smoke-test.sh:/tmp/smoke-test.sh:ro" \
+            "${IMAGE_REF}" bash /tmp/smoke-test.sh
+          docker run --rm --network none --user 1000:1000 \
+            -e "EXPECTED_PLAYWRIGHT_VERSION=${playwright_version}" \
+            -v "$PWD/tools/browser-development/smoke-test.sh:/tmp/smoke-test.sh:ro" \
+            "${IMAGE_REF}" bash /tmp/smoke-test.sh
+        env:
+          IMAGE_REF: ${{ needs.publish-browser-development.outputs.reference }}
+          EXPECTED_DIGEST: ${{ needs.publish-browser-development.outputs.digest }}
+          EXPECTED_ARCH: ${{ matrix.arch }}
+  publish-browser-development-release:
+    name: Publish repository release with browser-development image
+    needs: [verification-gate, release, publish-browser-development, verify-browser-development]
+    if: ${{ !cancelled() && needs.verification-gate.result == 'success' && needs.verification-gate.outputs.image-changed == 'true' && needs.release.result == 'success' && needs.release.outputs.draft-created == 'true' && needs.publish-browser-development.result == 'success' && needs.verify-browser-development.result == 'success' && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    concurrency:
+      group: publish-browser-development
+      cancel-in-progress: false
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: browser-development-image
+          path: artifacts
+      - name: Undraft repository release with verified image reference
+        uses: Living-Proof-Labs/release-action/.github/actions/publish-draft-release@v1.5.15
+        with:
+          tag: ${{ needs.release.outputs.git-tag }}
+          assets: |
+            artifacts/browser-development-image.json
+            artifacts/SHA256SUMS
+          asset-policy: strict
+          notes-append-file: artifacts/browser-development-notes.md
+          token: ${{ github.token }}

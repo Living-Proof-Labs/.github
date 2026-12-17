@@ -46,15 +46,21 @@ function evaluate(expression, context) {
 const condition = scalar(release, 'if').replace(/^\$\{\{\s*|\s*\}\}$/g, ''); // an expression starting with `!` must be written as ${{ ... }}: a bare `!` is a YAML tag
 const events = ['pull_request', 'merge_group', 'schedule', 'workflow_dispatch', 'push'];
 const refs = ['refs/heads/main', 'refs/heads/topic', 'refs/pull/1/merge', 'refs/heads/gh-readonly-queue/main/pr-1-abc'];
-const goodNeeds = event => Object.fromEntries(verificationJobs.map(job => {
+const goodNeeds = (event, imageChanged = 'true') => Object.fromEntries(verificationJobs.map(job => {
   const prLike = event === 'pull_request' || event === 'merge_group';
-  const skipped = (job === 'pypi-reconcile' && event !== 'push') || (job === 'trusted-repository-settings' && prLike) || (job === 'repository-settings' && !prLike);
+  const skipped = (job === 'pypi-reconcile' && event !== 'push')
+    || (job === 'browser-development' && imageChanged !== 'true')
+    || (job === 'trusted-repository-settings' && prLike)
+    || (job === 'repository-settings' && !prLike);
   return [job, { result: skipped ? 'skipped' : 'success' }];
 }));
-const gatePasses = (needs, event) => { try { verifyResults(needs, event); return true; } catch { return false; } };
+const gatePasses = (needs, event, imageChanged = 'true') => {
+  try { verifyResults(needs, event, { imageChanged }); return true; } catch { return false; }
+};
 // The condition names !cancelled(), so the gate result is read explicitly from needs.
 // The ancestry rule (a skipped job anywhere upstream skips a job with no status function) is simulated in release-job-graph.test.mjs.
-const releaseRuns = (event, ref, needs) => evaluate(condition, { event_name: event, ref, gate: gatePasses(needs, event) ? 'success' : 'failure' });
+const releaseRuns = (event, ref, needs, imageChanged = 'true') =>
+  evaluate(condition, { event_name: event, ref, gate: gatePasses(needs, event, imageChanged) ? 'success' : 'failure' });
 
 test('release waits for the verification gate and nothing else', () => {
   assert.match(release, /^    needs: verification-gate\s*$/m);
@@ -74,12 +80,15 @@ test('the gate stays an unconditional aggregate of exactly the verification jobs
   assert.match(gate, /run: node tools\/github\/verification-gate\.mjs/);
   assert.match(gate, /VERIFICATION_NEEDS: \$\{\{ toJSON\(needs\) \}\}/);
   assert.match(gate, /VERIFICATION_EVENT: \$\{\{ github\.event_name \}\}/);
+  assert.match(gate, /BROWSER_IMAGE_CHANGED: \$\{\{ needs\.browser-development-changes\.outputs\.changed \}\}/);
 });
 
 test('only a push to main with a passing gate runs the release job', () => {
   for (const event of events) for (const ref of refs) {
     const expected = event === 'push' && ref === 'refs/heads/main';
-    assert.equal(releaseRuns(event, ref, goodNeeds(event)), expected, `${event} ${ref}`);
+    for (const imageChanged of ['true', 'false']) {
+      assert.equal(releaseRuns(event, ref, goodNeeds(event, imageChanged), imageChanged), expected, `${event} ${ref} imageChanged=${imageChanged}`);
+    }
   }
 });
 
@@ -94,32 +103,62 @@ test('pull requests, merge queue runs, schedules and manual runs never publish',
 
 test('a failed, cancelled or skipped verification job fails the gate, so the release is skipped', () => {
   for (const job of verificationJobs) for (const result of ['failure', 'cancelled', 'skipped', 'neutral', undefined]) {
-    const needs = goodNeeds('push');
+    const needs = goodNeeds('push', 'true');
     if (result === undefined) delete needs[job]; else needs[job] = { result };
     if (result === 'skipped' && job === 'repository-settings') continue; // expected to be skipped on a push
-    assert.equal(releaseRuns('push', 'refs/heads/main', needs), false, `${job}: ${result ?? 'missing'}`);
+    assert.equal(releaseRuns('push', 'refs/heads/main', needs, 'true'), false, `${job}: ${result ?? 'missing'}`);
   }
+  const unskippedImage = goodNeeds('push', 'false');
+  unskippedImage['browser-development'] = { result: 'success' };
+  assert.equal(releaseRuns('push', 'refs/heads/main', unskippedImage, 'false'), false, 'browser-development must be skipped when image did not change');
   assert.equal(releaseRuns('push', 'refs/heads/main', { ...goodNeeds('push'), extra: { result: 'success' } }), false);
   assert.equal(releaseRuns('push', 'refs/heads/main', goodNeeds('push')), true);
+  assert.equal(releaseRuns('push', 'refs/heads/main', goodNeeds('push', 'false'), 'false'), true);
   const strict = goodNeeds('push');
   strict['trusted-repository-settings'] = { result: 'skipped' };
   assert.equal(releaseRuns('push', 'refs/heads/main', strict), false, 'the strict settings audit is required on a push');
 });
 
-test('release calls the shared workflow at one published tag and passes nothing else', () => {
+test('release calls the shared workflow at one published tag and passes only draft-release state', () => {
   const uses = scalar(release, 'uses');
-  assert.match(uses, /^Living-Proof-Labs\/release-action\/\.github\/workflows\/semantic-release\.yml@v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/);
-  for (const key of ['with', 'secrets', 'environment', 'runs-on', 'steps', 'continue-on-error', 'strategy']) {
+  const tagMatch = uses.match(/^Living-Proof-Labs\/release-action\/\.github\/workflows\/semantic-release\.yml@(v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*))$/);
+  assert.ok(tagMatch, `unexpected release uses: ${uses}`);
+  assert.deepEqual(mapping(release, 'with'), {
+    'draft-release': "${{ needs.verification-gate.outputs.image-changed == 'true' }}",
+  });
+  for (const key of ['secrets', 'environment', 'runs-on', 'steps', 'continue-on-error', 'strategy']) {
     assert.equal(new RegExp(`^    ${key}:`, 'm').test(release), false, `release must not set ${key}`);
   }
-  assert.doesNotMatch(release, /inherit/);
+  assert.doesNotMatch(release, /inherit|expected-version|expected-commit/);
+  const publishImage = jobBlock(verify, 'publish-browser-development');
+  const verifyImage = jobBlock(verify, 'verify-browser-development');
+  const publishImageRelease = jobBlock(verify, 'publish-browser-development-release');
+  assert.match(
+    publishImageRelease,
+    new RegExp(`Living-Proof-Labs/release-action/\\.github/actions/publish-draft-release@${tagMatch[1].replace(/\./g, '\\.')}`),
+    'publish-draft-release action must match semantic-release workflow tag',
+  );
+  assert.match(publishImageRelease, /needs: \[verification-gate, release, publish-browser-development, verify-browser-development\]/);
+  assert.match(publishImage, /concurrency:\n {6}group: publish-browser-development\n {6}cancel-in-progress: false/);
+  assert.match(publishImageRelease, /concurrency:\n {6}group: publish-browser-development\n {6}cancel-in-progress: false/);
+  assert.match(verifyImage, /docker logout ghcr\.io/);
+  assert.doesNotMatch(stripComments(publishImage), /\b(environment|secrets\.)\b/);
+  assert.doesNotMatch(stripComments(publishImageRelease), /\b(environment|secrets\.)\b/);
 });
 
-test('the release job alone may write contents and the workflow default stays read-only', () => {
+test('only release and publish-browser-development-release may write contents and workflow default stays read-only', () => {
   assert.deepEqual(mapping(release, 'permissions'), { contents: 'write' });
+  const publishImage = jobBlock(verify, 'publish-browser-development');
+  const publishImageRelease = jobBlock(verify, 'publish-browser-development-release');
+  assert.deepEqual(mapping(publishImage, 'permissions'), { contents: 'read', packages: 'write' });
+  assert.deepEqual(mapping(publishImageRelease, 'permissions'), { contents: 'write' });
   assert.match(verify, /^permissions:\n  contents: read\njobs:/m);
-  for (const job of jobNames(verify).filter(name => name !== 'release')) {
-    assert.notEqual(mapping(jobBlock(verify, job), 'permissions').contents, 'write', `${job} must not write contents`);
+  for (const job of jobNames(verify).filter(name => name !== 'release' && name !== 'publish-browser-development-release')) {
+    const perms = mapping(jobBlock(verify, job), 'permissions');
+    assert.notEqual(perms.contents, 'write', `${job} must not write contents`);
+    if (job !== 'publish-browser-development') {
+      assert.notEqual(perms.packages, 'write', `${job} must not write packages`);
+    }
   }
 });
 

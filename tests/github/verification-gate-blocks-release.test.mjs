@@ -25,49 +25,63 @@ function jobBlock(text, job) {
 const gate = jobBlock(verify, 'verification-gate');
 const release = jobBlock(verify, 'release');
 
-const expectedResult = (job, event) => {
+const expectedResult = (job, event, imageChanged = 'true') => {
   const prLike = event === 'pull_request' || event === 'merge_group';
-  return (job === 'pypi-reconcile' && event !== 'push') || (job === 'trusted-repository-settings' && prLike) || (job === 'repository-settings' && !prLike) ? 'skipped' : 'success';
+  return (job === 'pypi-reconcile' && event !== 'push')
+    || (job === 'browser-development' && imageChanged !== 'true')
+    || (job === 'trusted-repository-settings' && prLike)
+    || (job === 'repository-settings' && !prLike)
+    ? 'skipped'
+    : 'success';
 };
-const needsFor = event => Object.fromEntries(verificationJobs.map(job => [job, { result: expectedResult(job, event) }]));
+const needsFor = (event, imageChanged = 'true') =>
+  Object.fromEntries(verificationJobs.map(job => [job, { result: expectedResult(job, event, imageChanged) }]));
 // Run the real gate step the way the workflow does, with a scrubbed environment.
-const runGate = (needs, event) => {
+const runGate = (needs, event, imageChanged = 'true') => {
   const env = { PATH: process.env.PATH };
   if (needs !== undefined) env.VERIFICATION_NEEDS = typeof needs === 'string' ? needs : JSON.stringify(needs);
   if (event !== undefined) env.VERIFICATION_EVENT = event;
+  if (imageChanged !== undefined) env.BROWSER_IMAGE_CHANGED = imageChanged;
   return spawnSync(process.execPath, [gateScript], { env, encoding: 'utf8' });
 };
 
 test('the gate process exits 0 only for the exact expected results of the event', () => {
   for (const event of ['push', 'pull_request', 'merge_group', 'schedule', 'workflow_dispatch']) {
-    const ok = runGate(needsFor(event), event);
-    assert.equal(ok.status, 0, `${event}: ${ok.stderr}`);
+    for (const imageChanged of ['true', 'false']) {
+      const ok = runGate(needsFor(event, imageChanged), event, imageChanged);
+      assert.equal(ok.status, 0, `${event} imageChanged=${imageChanged}: ${ok.stderr}`);
+    }
   }
 });
 
 test('the gate process exits non-zero, with a reason, for every failed, cancelled, skipped, missing or extra result', () => {
   const bad = [];
-  for (const job of verificationJobs) for (const result of ['failure', 'cancelled', 'skipped', 'neutral', '']) {
-    const needs = needsFor('push');
-    if (needs[job].result === result) continue;
-    needs[job] = { result };
-    bad.push([`push ${job} ${result || 'empty'}`, needs, 'push']);
+  for (const imageChanged of ['true', 'false']) {
+    for (const job of verificationJobs) for (const result of ['failure', 'cancelled', 'skipped', 'neutral', '']) {
+      const needs = needsFor('push', imageChanged);
+      if (needs[job].result === result) continue;
+      needs[job] = { result };
+      bad.push([`push imageChanged=${imageChanged} ${job} ${result || 'empty'}`, needs, 'push', imageChanged]);
+    }
   }
   for (const job of verificationJobs) {
     const needs = needsFor('push'); delete needs[job];
-    bad.push([`push missing ${job}`, needs, 'push']);
+    bad.push([`push missing ${job}`, needs, 'push', 'true']);
   }
-  bad.push(['push extra job', { ...needsFor('push'), release: { result: 'success' } }, 'push']);
-  bad.push(['push strict audit skipped', { ...needsFor('push'), 'trusted-repository-settings': { result: 'skipped' } }, 'push']);
-  bad.push(['pull_request strict audit ran', { ...needsFor('pull_request'), 'trusted-repository-settings': { result: 'success' } }, 'pull_request']);
-  bad.push(['unsupported event', needsFor('push'), 'issue_comment']);
-  bad.push(['no event', needsFor('push'), undefined]);
-  bad.push(['no evidence', undefined, 'push']);
-  bad.push(['invalid JSON', '{not json', 'push']);
-  bad.push(['empty object', {}, 'push']);
-  bad.push(['array', [], 'push']);
-  for (const [label, needs, event] of bad) {
-    const out = runGate(needs, event);
+  bad.push(['push extra job', { ...needsFor('push'), release: { result: 'success' } }, 'push', 'true']);
+  bad.push(['push strict audit skipped', { ...needsFor('push'), 'trusted-repository-settings': { result: 'skipped' } }, 'push', 'true']);
+  bad.push(['pull_request strict audit ran', { ...needsFor('pull_request'), 'trusted-repository-settings': { result: 'success' } }, 'pull_request', 'true']);
+  bad.push(['missing imageChanged', needsFor('push', 'false'), 'push', undefined]);
+  bad.push(['empty imageChanged', needsFor('push', 'false'), 'push', '']);
+  bad.push(['invalid imageChanged', needsFor('push', 'false'), 'push', 'yes']);
+  bad.push(['unsupported event', needsFor('push'), 'issue_comment', 'true']);
+  bad.push(['no event', needsFor('push'), undefined, 'true']);
+  bad.push(['no evidence', undefined, 'push', 'true']);
+  bad.push(['invalid JSON', '{not json', 'push', 'true']);
+  bad.push(['empty object', {}, 'push', 'true']);
+  bad.push(['array', [], 'push', 'true']);
+  for (const [label, needs, event, imageChanged] of bad) {
+    const out = runGate(needs, event, imageChanged);
     assert.notEqual(out.status, 0, `${label} must fail the gate`);
     assert.ok(out.stderr.trim().length > 0, `${label} must say why on stderr`);
   }
@@ -76,6 +90,7 @@ test('the gate process exits non-zero, with a reason, for every failed, cancelle
 test('nothing in the workflow can turn a failed gate into a successful one', () => {
   const run = gate.match(/^ {6}- name: Require complete successful verification evidence\n {8}run: (.*)$/m)?.[1];
   assert.equal(run, 'node tools/github/verification-gate.mjs', 'the gate step runs the script alone: no `||`, `;`, pipe or redirect');
+  assert.match(gate, /BROWSER_IMAGE_CHANGED: \$\{\{ needs\.browser-development-changes\.outputs\.changed \}\}/);
   for (const [name, block] of [['verification-gate', gate], ['release', release]]) {
     assert.doesNotMatch(block, /continue-on-error/, `${name} must not set continue-on-error`);
     assert.doesNotMatch(block, /^ {4}strategy:/m, `${name} must not use a matrix or fail-fast override`);
