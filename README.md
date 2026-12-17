@@ -24,17 +24,17 @@ together here; no settings source is downloaded from collaboration-guidelines.
 | Goal | Command | Result |
 | --- | --- | --- |
 | List available operations | `task` | Shows organization tasks |
-| Bootstrap a Debian host | `task setup` | Installs pinned Node and Task under `.tools/` |
+| Bootstrap a Debian host | `task setup` | Installs pinned Node under `.tools/` |
 | Validate this checkout | `bash tools/task.sh verify` | Checks inventory and tests |
 | Inspect settings drift | `task github:settings:report` | Read-only report; does not fail for existing drift |
 | Enforce settings policy | `task github:settings:check` | Read-only audit that fails for drift or unverified state |
 | Preview the local policy | `task github:settings:reconcile -- --dry-run` | Plans every canonical inventory repository; no writes |
 | Apply reviewed policy | Repository-settings workflow on `main` | Bound preview (`apply=false`), then apply (`apply=true`); both start from `main` with no required reviewers |
 
-If Task is not installed, run `bash tools/setup.sh` once, then use
-`bash tools/task.sh <task>`. The local setup uses no `sudo`, does not modify
-shell profiles, and keeps tools in this checkout. Codespaces uses the same
-interface through `.devcontainer/devcontainer.json`.
+If Task or Node 24 is not installed on a Debian host, install Task 3.54.0 and run `bash tools/setup.sh` once, then use
+`task <task>` (or `bash tools/task.sh <task>`). The local setup uses no `sudo`, does not modify
+shell profiles, and keeps Node in this checkout. Codespaces and devcontainers use the shared
+`browser-development` image (`.devcontainer/devcontainer.json`), which already provides Task and Node 24.
 
 ## Set up Pages only
 
