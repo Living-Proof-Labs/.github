@@ -30,8 +30,10 @@ const ifOf = job => block(job).match(/^    if:[ \t]*(.*)$/m)?.[1].trim().replace
 
 // Run every job the way GitHub decides: `if` (implicit success() when it names no status function)
 // where success() means every job in the whole `needs` ancestry succeeded.
-function simulate(event, ref, outcomes = {}) {
+function simulate(event, ref, outcomes = {}, options = {}) {
   const results = {};
+  const outputs = {};
+  const defaultImageChanged = options.imageChanged ?? 'false';
   const ancestry = job => needsOf(job).flatMap(n => [n, ...ancestry(n)]);
   const decide = job => {
     if (results[job]) return results[job];
@@ -47,6 +49,8 @@ function simulate(event, ref, outcomes = {}) {
       if (m) return ({ event_name: event, ref }[m[1]] === m[3]) === (m[2] === '==');
       m = t.match(/^needs\.([\w-]+)\.result\s*(==|!=)\s*'([^']*)'$/);
       if (m) { assert.ok(needsOf(job).includes(m[1]), `${job} reads needs.${m[1]} without listing it`); return (results[m[1]] === m[3]) === (m[2] === '=='); }
+      m = t.match(/^needs\.([\w-]+)\.outputs\.([\w-]+)\s*(==|!=)\s*'([^']*)'$/);
+      if (m) { assert.ok(needsOf(job).includes(m[1]), `${job} reads needs.${m[1]} without listing it`); return ((outputs[m[1]]?.[m[2]] ?? '') === m[4]) === (m[3] === '=='); }
       assert.fail(`unsupported term in ${job}: ${t}`);
     };
     const condition = expression === '' || expression.split('||').some(g => g.split('&&').every(term));
@@ -54,9 +58,26 @@ function simulate(event, ref, outcomes = {}) {
     if (!runs) return (results[job] = 'skipped');
     if (job === 'verification-gate') {
       const seen = Object.fromEntries(needsOf(job).map(n => [n, { result: results[n] }]));
-      try { verifyResults(seen, event); return (results[job] = 'success'); } catch { return (results[job] = 'failure'); }
+      const imageChanged = outputs['browser-development-changes']?.changed;
+      try {
+        verifyResults(seen, event, { imageChanged });
+        outputs['verification-gate'] = { 'image-changed': imageChanged };
+        return (results[job] = 'success');
+      } catch {
+        return (results[job] = 'failure');
+      }
     }
-    return (results[job] = outcomes[job] ?? 'success');
+    const outcome = outcomes[job] ?? 'success';
+    if (outcome === 'success') {
+      if (job === 'browser-development-changes') {
+        outputs[job] = { changed: options.imageChangedOutput ?? defaultImageChanged };
+      } else if (job === 'release') {
+        outputs[job] = { 'draft-created': options.draftCreated ?? (outputs['verification-gate']?.['image-changed'] === 'true' ? 'true' : 'false') };
+      } else if (job === 'publish-browser-development') {
+        outputs[job] = { version: '1.0.0', digest: 'sha256:0', reference: 'ghcr.io/living-proof-labs/browser-development:1.0.0@sha256:0' };
+      }
+    }
+    return (results[job] = outcome);
   };
   names.forEach(decide);
   return results;
@@ -65,32 +86,60 @@ const events = ['pull_request', 'merge_group', 'schedule', 'workflow_dispatch', 
 const refs = ['refs/heads/main', 'refs/heads/topic', 'refs/pull/1/merge', 'refs/heads/gh-readonly-queue/main/pr-1-abc'];
 
 test('the model reproduces the observed runs: a pull request skips the strict audit and the release, a push skips the settings report', () => {
-  assert.deepEqual(names.filter(n => simulate('pull_request', 'refs/pull/1/merge')[n] === 'skipped').sort(), ['pypi-reconcile', 'release', 'trusted-repository-settings']);
-  const push = simulate('push', 'refs/heads/main');
-  assert.equal(push['repository-settings'], 'skipped', 'the report job is skipped on every push, by design');
-  assert.equal(push['verification-gate'], 'success');
+  assert.deepEqual(
+    names.filter(n => simulate('pull_request', 'refs/pull/1/merge', {}, { imageChanged: 'false' })[n] === 'skipped').sort(),
+    ['browser-development', 'publish-browser-development', 'pypi-reconcile', 'release', 'trusted-repository-settings', 'verify-browser-development'],
+  );
+  assert.deepEqual(
+    names.filter(n => simulate('pull_request', 'refs/pull/1/merge', {}, { imageChanged: 'true' })[n] === 'skipped').sort(),
+    ['publish-browser-development', 'pypi-reconcile', 'release', 'trusted-repository-settings', 'verify-browser-development'],
+  );
+  const pushUnchanged = simulate('push', 'refs/heads/main', {}, { imageChanged: 'false' });
+  assert.equal(pushUnchanged['repository-settings'], 'skipped', 'the report job is skipped on every push, by design');
+  assert.equal(pushUnchanged['browser-development'], 'skipped', 'the image build is skipped when image files did not change');
+  assert.equal(pushUnchanged['verification-gate'], 'success');
+  assert.equal(pushUnchanged['publish-browser-development'], 'skipped');
+  assert.equal(pushUnchanged['verify-browser-development'], 'skipped');
 });
 
 test('a push to main whose gate passed publishes: the release job runs even though a job in its ancestry was skipped', () => {
-  const push = simulate('push', 'refs/heads/main');
-  assert.equal(push.release, 'success', `release was ${push.release}; gate ${push['verification-gate']}, skipped by design: ${names.filter(n => push[n] === 'skipped')}`);
+  const pushUnchanged = simulate('push', 'refs/heads/main', {}, { imageChanged: 'false' });
+  assert.equal(pushUnchanged.release, 'success', `release was ${pushUnchanged.release}; gate ${pushUnchanged['verification-gate']}`);
+  const pushChanged = simulate('push', 'refs/heads/main', {}, { imageChanged: 'true' });
+  assert.equal(pushChanged['browser-development'], 'success');
+  assert.equal(pushChanged['verification-gate'], 'success');
+  assert.equal(pushChanged.release, 'success');
+  assert.equal(pushChanged['publish-browser-development'], 'success');
+  assert.equal(pushChanged['verify-browser-development'], 'success');
 });
 
-test('nothing but a push to main can publish, whatever the other jobs do', () => {
-  for (const event of events) for (const ref of refs) {
+test('nothing but a push to main can publish code or browser-development images, whatever the other jobs do', () => {
+  for (const event of events) for (const ref of refs) for (const imageChanged of ['true', 'false']) {
     if (event === 'push' && ref === 'refs/heads/main') continue;
-    assert.equal(simulate(event, ref).release, 'skipped', `${event} ${ref}`);
+    const r = simulate(event, ref, {}, { imageChanged });
+    assert.equal(r.release, 'skipped', `${event} ${ref} imageChanged=${imageChanged}`);
+    assert.equal(r['publish-browser-development'], 'skipped', `${event} ${ref} imageChanged=${imageChanged}`);
+    assert.equal(r['verify-browser-development'], 'skipped', `${event} ${ref} imageChanged=${imageChanged}`);
   }
 });
 
-test('a failed, cancelled or skipped verification job on a push to main prevents the release', () => {
-  const ran = names.filter(n => verificationJobs.includes(n) && simulate('push', 'refs/heads/main')[n] === 'success');
-  assert.ok(ran.length >= 4, `verification jobs that run on a push: ${ran}`);
-  for (const job of ran) for (const outcome of ['failure', 'cancelled', 'skipped']) {
-    const r = simulate('push', 'refs/heads/main', { [job]: outcome });
-    assert.equal(r['verification-gate'], 'failure', `${job} ${outcome} must fail the gate`);
-    assert.equal(r.release, 'skipped', `${job} ${outcome} must not publish`);
+test('a failed, cancelled or skipped verification job on a push to main prevents release and image publishing', () => {
+  for (const imageChanged of ['true', 'false']) {
+    const ran = names.filter(n => verificationJobs.includes(n) && simulate('push', 'refs/heads/main', {}, { imageChanged })[n] === 'success');
+    assert.ok(ran.length >= 4, `verification jobs that run on a push: ${ran}`);
+    for (const job of ran) for (const outcome of ['failure', 'cancelled', 'skipped']) {
+      const r = simulate('push', 'refs/heads/main', { [job]: outcome }, { imageChanged });
+      assert.equal(r['verification-gate'], 'failure', `imageChanged=${imageChanged} ${job} ${outcome} must fail the gate`);
+      assert.equal(r.release, 'skipped', `imageChanged=${imageChanged} ${job} ${outcome} must not publish`);
+      assert.equal(r['publish-browser-development'], 'skipped');
+      assert.equal(r['verify-browser-development'], 'skipped');
+    }
   }
+  const noDraft = simulate('push', 'refs/heads/main', {}, { imageChanged: 'true', draftCreated: 'false' });
+  assert.equal(noDraft['publish-browser-development'], 'skipped');
+  assert.equal(noDraft['verify-browser-development'], 'skipped');
+  const publishFailed = simulate('push', 'refs/heads/main', { 'publish-browser-development': 'failure' }, { imageChanged: 'true' });
+  assert.equal(publishFailed['verify-browser-development'], 'skipped');
 });
 
 test('the release job never runs after a failed gate, even though it names a status function', () => {

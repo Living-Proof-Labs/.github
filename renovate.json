@@ -14,6 +14,33 @@
     "devcontainer",
     "renovate-config"
   ],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Track Task release version in the shared browser-development Dockerfile.",
+      "managerFilePatterns": [
+        "/^Dockerfile$/"
+      ],
+      "matchStrings": [
+        "ARG TASK_VERSION=(?<currentValue>\\d+\\.\\d+\\.\\d+)"
+      ],
+      "datasourceTemplate": "github-releases",
+      "depNameTemplate": "go-task/task",
+      "extractVersionTemplate": "^v(?<version>.*)$"
+    },
+    {
+      "customType": "regex",
+      "description": "Track Node.js 24 LTS release version in the shared browser-development Dockerfile.",
+      "managerFilePatterns": [
+        "/^Dockerfile$/"
+      ],
+      "matchStrings": [
+        "ARG NODE_VERSION=(?<currentValue>\\d+\\.\\d+\\.\\d+)"
+      ],
+      "datasourceTemplate": "node-version",
+      "depNameTemplate": "node"
+    }
+  ],
   "packageRules": [
     {
       "description": [
@@ -29,6 +56,21 @@
         "Living-Proof-Labs/collaboration-guidelines"
       ],
       "allowedVersions": "<9.22.0"
+    },
+    {
+      "description": [
+        "Keep the shared browser-development Dockerfile on Node.js 24 LTS until a reviewed major upgrade."
+      ],
+      "matchManagers": [
+        "custom.regex"
+      ],
+      "matchFileNames": [
+        "Dockerfile"
+      ],
+      "matchPackageNames": [
+        "node"
+      ],
+      "allowedVersions": "<25.0.0"
     }
   ]
 }

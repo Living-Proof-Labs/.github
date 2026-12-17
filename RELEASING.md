@@ -101,6 +101,32 @@ The tag's commit must equal the commit of the push run whose `Repository
 verification gate` and `Publish repository release` jobs both succeeded, and
 `main` must still contain it with its history unchanged.
 
+### Publishing the `browser-development` image
+
+When a change affects [`Dockerfile`](Dockerfile) or
+[`tools/browser-development/`](tools/browser-development/), `verify.yml` builds
+and offline smoke-tests `ghcr.io/living-proof-labs/browser-development` on
+both `linux/amd64` and `linux/arm64` before `verification-gate` passes.
+Changes elsewhere in the repository skip the image build.
+
+- On a `push` to `main` where `browser-development` changed, `release` passes
+  `draft-release: true` to the shared workflow so the repository tag and
+  Release remain a draft while `publish-browser-development` runs.
+- `publish-browser-development` runs only on a `push` to `refs/heads/main`
+  after `verification-gate` succeeds and `release` created a draft Release,
+  using only the workflow `GITHUB_TOKEN` (`contents: write` and
+  `packages: write`) with no deployment environment, secrets, or App token.
+- The published image uses its own semantic version sequence starting at
+  `1.0.0` (bumping minor when the base Playwright major or minor version
+  changes, and patch otherwise). Never overwrite an existing image tag or push
+  floating tags.
+- After pushing the multi-arch OCI index, `publish-browser-development` calls
+  `Living-Proof-Labs/release-action/.github/actions/publish-draft-release` to
+  undraft the repository Release and append the Playwright version and
+  published multi-arch digest to its release notes.
+- `verify-browser-development` then anonymously pulls each platform from
+  GHCR and runs the offline Chromium smoke test before marking the run green.
+
 ## Pinning a release from the documentation publisher
 
 `living-proof-labs.github.io` pins this repository in `content.lock.json` with a
