@@ -210,7 +210,7 @@ test('version.mjs queries GHCR tags/manifests/blobs and fails closed on registry
 });
 
 test('publish.sh handles initial package absence, Buildx not found on existing packages, and fail-closed errors', () => {
-  const runPublish = ({ packageExists, inspectBehavior }) => {
+  const runPublish = ({ packageExists, inspectBehavior, releaseBehavior = 'draft_404' }) => {
     const dir = mkdtempSync(join(tmpdir(), 'bd-pub-'));
     try {
       const binDir = join(dir, 'bin');
@@ -232,7 +232,6 @@ test('publish.sh handles initial package absence, Buildx not found on existing p
       for (const arch of ['amd64', 'arm64']) {
         writeFileSync(join(candDir, `${arch}.tar.gz`), `archive-${arch}\n`);
         writeFileSync(join(candDir, `${arch}.meta.json`), JSON.stringify(meta));
-        execFileSync('sha256sum', [`${arch}.tar.gz`], { cwd: candDir });
         writeFileSync(join(candDir, `${arch}.sha256`), execFileSync('sha256sum', [`${arch}.tar.gz`], { cwd: candDir, encoding: 'utf8' }));
       }
 
@@ -250,7 +249,28 @@ globalThis.fetch = async (url) => {
 `);
 
       const ghStub = join(binDir, 'gh');
-      writeFileSync(ghStub, '#!/usr/bin/env bash\necho "true"\n');
+      writeFileSync(ghStub, `#!/usr/bin/env bash
+set -euo pipefail
+if [[ "\${1:-}" == "api" && "\${2:-}" == repos/*/releases/tags/* ]]; then
+  case ${JSON.stringify(releaseBehavior)} in
+    draft_404)
+      echo '{"message":"Not Found","status":"404"}'
+      echo 'gh: Not Found (HTTP 404)' >&2
+      exit 1
+      ;;
+    published)
+      echo '{"tag_name":"v1.0.0","draft":false}'
+      exit 0
+      ;;
+    error_500)
+      echo 'gh: Internal Server Error (HTTP 500)' >&2
+      exit 1
+      ;;
+  esac
+fi
+echo "Unexpected gh invocation: $*" >&2
+exit 1
+`);
       chmodSync(ghStub, 0o755);
 
       const gzipStub = join(binDir, 'gzip');
@@ -262,7 +282,8 @@ globalThis.fetch = async (url) => {
       writeFileSync(dockerStub, `#!/usr/bin/env bash
 set -euo pipefail
 case "\${1:-}" in
-  load|login|logout|tag) exit 0 ;;
+  load|login) cat >/dev/null; exit 0 ;;
+  logout|tag) exit 0 ;;
   push) echo "\$2" >> ${JSON.stringify(pushMarker)}; exit 0 ;;
   image)
     shift 2
@@ -361,6 +382,14 @@ esac
   const existsFail = runPublish({ packageExists: true, inspectBehavior: 'exists' });
   assert.notEqual(existsFail.status, 0);
   assert.equal(existsFail.pushed, false, 'existing immutable tag must fail before docker push');
+
+  const publishedFail = runPublish({ packageExists: false, inspectBehavior: 'forbidden', releaseBehavior: 'published' });
+  assert.notEqual(publishedFail.status, 0);
+  assert.equal(publishedFail.pushed, false, 'already-published release must fail before docker push');
+
+  const apiFail = runPublish({ packageExists: false, inspectBehavior: 'forbidden', releaseBehavior: 'error_500' });
+  assert.notEqual(apiFail.status, 0);
+  assert.equal(apiFail.pushed, false, 'non-404 release API failure must fail before docker push');
 });
 
 test('image-changed.mjs detects Dockerfile and tool changes accurately across git events', () => {

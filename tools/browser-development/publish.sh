@@ -8,12 +8,20 @@ set -euo pipefail
   exit 1
 }
 
-# Reject published releases and failed lookups before any registry writes.
-draft=$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq '.isDraft')
-[[ $draft == true ]] || {
-  echo "Expected an unpublished draft release: $RELEASE_TAG" >&2
+# With contents:read, unpublished draft releases return 404 on /releases/tags/; reject
+# already-published releases and any non-404 lookup failure before registry writes.
+release_error=$(mktemp)
+if gh api "repos/${GITHUB_REPOSITORY}/releases/tags/${RELEASE_TAG}" >/dev/null 2>"$release_error"; then
+  rm -f "$release_error"
+  echo "Refusing to publish image for already-published release: $RELEASE_TAG" >&2
   exit 1
-}
+fi
+if ! grep -Fq '(HTTP 404)' "$release_error"; then
+  cat "$release_error" >&2
+  rm -f "$release_error"
+  exit 1
+fi
+rm -f "$release_error"
 
 owner="${GITHUB_REPOSITORY%%/*}"
 image_repo="${owner,,}/browser-development"
