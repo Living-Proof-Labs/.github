@@ -4,7 +4,7 @@
 
 A report answers **what this robot configuration did in this scenario, with
 these inputs**. It is not a general rating of the robot. Start with the
-[robot reports](https://docs.livingprooflabs.com/livingproof-verification/), then
+[report examples](https://docs.livingprooflabs.com/livingproof-reporter/examples/pass/), then
 open one dated run rather than relying only on the latest-result page.
 The [glossary](vision.md#glossary) defines trials, assessments, grades, pass bars
 and Wilson intervals.
@@ -108,7 +108,7 @@ applies to corner reports.
 The reported 95% confidence interval expresses uncertainty in the success tally,
 not a separate pass condition or a guarantee about deployment.
 
-For a concrete, dated example, the [T1 left-corner run from 18 November 2026](https://docs.livingprooflabs.com/livingproof-verification/reports/booster-t1/stock-mujoco-corner-left/runs/44253837813/)
+For a concrete, archived example, the [T1 left-corner run from 18 November 2026](https://docs.livingprooflabs.com/livingproof-verification/reports/booster-t1/stock-mujoco-corner-left/runs/44253837813/)
 records one pass out of one simulated trial, with one required. Its Wilson 95%
 interval is approximately 21–100%. That is evidence of one success, not proof
 of reliable physical-robot performance. Repeating an identical deterministic
@@ -140,5 +140,5 @@ claiming either. A suggested cause of failure remains a hypothesis.
 
 For the tools behind the report, see the
 [verification architecture](architecture/verification-architecture.md#responsibilities),
-[verifier manual](https://docs.livingprooflabs.com/capability-verifier/) and
-[reporter manual](https://docs.livingprooflabs.com/livingproof-capability-report/).
+[verifier manual](https://docs.livingprooflabs.com/livingproof-verifier/) and
+[reporter manual](https://docs.livingprooflabs.com/livingproof-reporter/).

@@ -153,9 +153,8 @@ declared context.
 <div class="reading-paths" markdown>
 <div markdown>
 ### Run a verification
-The [quickstart](quickstart.md) takes you from a fresh clone and a single
-`docker run` to a rendered report: the Unitree G1 stock controller, 20 seeded trials in a MuJoCo hallway
-simulation. A fixture demo is the fallback when no simulator is available.
+The [quickstart](quickstart.md) uses the verification report template to run a
+Unitree G1 hallway scenario in MuJoCo and save a report in GitHub Actions.
 </div>
 <div markdown>
 ### Understand the vision
@@ -164,9 +163,9 @@ for specifications, evidence, assessments and policy.
 </div>
 <div markdown>
 ### See how verification fits together
-Read the [verification architecture](architecture/verification-architecture.md):
-who owns each step from robot selection to a published report, what is
-delivered and what is still being migrated.
+Read the [verification architecture](architecture/verification-architecture.md)
+for the original design and migration history. The quickstart points to the
+maintained workflow.
 </div>
 <div markdown>
 ### Find your part
@@ -184,8 +183,8 @@ Open a project's manual to search that project's documentation.
 
 ## Project directory
 
-New here? Start with the [Quickstart](quickstart.md): one `docker run` from a
-fresh clone to a rendered report. Then find the project for your part of the work.
+New here? Start with the [Quickstart](quickstart.md) to run the template workflow
+and open its report. Then find the project for your part of the work.
 
 ### Demos, workflows, and CI actions
 

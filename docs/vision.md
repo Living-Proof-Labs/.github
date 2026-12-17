@@ -39,39 +39,29 @@ requirement to a run, its evidence, and a useful next step.
 | **Pass bar** | The number of trials out of the planned N that must pass, fixed in the trial plan. If too few pass but trials with INSUFFICIENT_EVIDENCE could still reach it, the grade is INSUFFICIENT_EVIDENCE rather than FAIL. | 18 of 20 seeds for the G1 hallway run. |
 | **Wilson interval** | A 95% confidence range for the true pass rate, given k passes in N trials. It is reported next to the grade to show how certain the tally is; the pass bar, not the interval, decides the grade. | `[0.3866, 0.7812]` for 12 of 20. |
 | **Report** | The record people and tools read. It traces the grade back to the specification, evidence, assessments and policy, and opening it again does not change the grade. | `report.html` in a downloaded example bundle. |
-| **Reporter** | The pinned tool that renders a report from the graded results. It runs from a locked container image, or from source when Docker is not available. | `--reporter source` renders without Docker. |
+| **Reporter** | The viewer that displays grades and evidence from saved results without recomputing them. | The static report opens in a browser. |
 
 </div>
 
-The [quickstart](quickstart.md)'s simulation run and its fixture fallback show these.
-The loop below shows how they connect.
+The [quickstart](quickstart.md) shows how to run a simulation and read its
+report. The loop below shows how the pieces connect.
 
 ## From a requirement to the next improvement
 
-**MuJoCo hallway verification is moving onto each robot repository.** The Action
-is the way each robot repository publishes its own report; Unitree G1, Go1 and
-Booster T1 are being moved onto
-[verification-reports-action](https://github.com/Living-Proof-Labs/verification-reports-action/blob/v2.1.0/README.md)
-([.github #164](https://github.com/Living-Proof-Labs/.github/issues/164),
-[.github #173](https://github.com/Living-Proof-Labs/.github/issues/173)).
-Renovate is intended to bump the pinned inputs in that repository. Provenance
-checking is being added
-([verification-reports-action #4](https://github.com/Living-Proof-Labs/verification-reports-action/issues/4),
-in review). The released workflow records the lock's verifier commit and does
-not compare it yet. Recorded fixtures remain available in continuous
-integration.
-Gazebo is not connected to that loop yet. Physical robot runs need their own
-hardware execution environment and controls. We do not control hardware from
-continuous integration.
+The maintained workflow uses [Verify Action](https://github.com/Living-Proof-Labs/verify-action)
+to run the trial, saves its results, and uses
+[Report Action](https://github.com/Living-Proof-Labs/report-action) to render
+the evidence for readers. The [quickstart](quickstart.md) walks through the
+pinned MuJoCo hallway example.
 
-This is the loop. MuJoCo simulation is the execution in that loop; Gazebo,
-hardware and diagnosis are still next:
+Physical robot runs need their own execution environment and controls; the
+simulation workflow does not control physical hardware.
+
+This is the loop:
 
 1. Version software, requirements, and scenarios.
-2. Execute the MuJoCo hallway for the Unitree G1, Go1 and Booster T1
-   configurations. Publishing that run from each robot repository is the
-   adoption in progress. Gazebo and separate hardware execution environments
-   are next.
+2. Execute the configured scenario in its declared environment. The quickstart
+   uses a Unitree G1 in a MuJoCo hallway.
 3. Collect evidence and logs with their versioned context.
 4. Retain evaluator assessments and apply an explicit versioned grading policy.
 5. Produce a traceable report.
@@ -166,7 +156,7 @@ not a claim of delivered provider integrations, autonomous fixes or partnerships
 | **Policy** | Explicit, versioned rules that turn supported assessments and evidence checks into a grade. Missing evidence must not silently pass. |
 | **Report and grade** | The understandable record of decisions and their supporting context. The grade is an outcome within that report; rendering a saved report does not regrade it. |
 
-The released [portable bundle schema](https://github.com/Living-Proof-Labs/livingproof-capability-report/blob/v3.4.0/src/livingproof_capability_report/bundle.schema.json)
+The historical [portable bundle schema](https://github.com/Living-Proof-Labs/livingproof-capability-report/blob/v3.4.0/src/livingproof_capability_report/bundle.schema.json)
 provides the technical detail. A manifest can contain multiple results, so a
 bundle need not represent a single robot execution. Keep its referenced evidence
 files with it; different specification and software contexts remain separate in
@@ -196,7 +186,8 @@ produces insufficient evidence. Today's demonstration uses deterministic checks,
 scripted mock agent assessments, and recorded human assessments. No simulator,
 robot, model call, or live human review is involved.
 
-**Download a complete example** from [capability verifier v1.16.3](https://github.com/Living-Proof-Labs/capability-verifier/releases/tag/v1.16.3):
+**Download a historical example** from the archived
+[capability verifier v1.16.3](https://github.com/Living-Proof-Labs/capability-verifier/releases/tag/v1.16.3):
 
 - [Baseline pass](https://github.com/Living-Proof-Labs/capability-verifier/releases/download/v1.16.3/capability-verifier-v1.16.3-baseline-9c83a567-9471-5c0d-ba5b-9c8c906e215d-amd64-43152187237-1.zip): 120 milliseconds meets the 500-millisecond limit.
 - [Stricter requirement](https://github.com/Living-Proof-Labs/capability-verifier/releases/download/v1.16.3/capability-verifier-v1.16.3-strict-956003ea-bd3a-5cc6-8ec2-f3f737c6529d-amd64-43152187237-1.zip): 300 milliseconds exceeds the 250-millisecond limit.

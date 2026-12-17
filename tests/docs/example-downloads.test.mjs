@@ -17,17 +17,15 @@ test('portable example downloads use one released version and five distinct teac
     assert.equal(links[index][1], version);
     assert.ok(links[index][2].startsWith(`capability-verifier-${version}-${kind}-`));
   }
-  assert.ok(quickstart.includes(`BASE=https://github.com/Living-Proof-Labs/capability-verifier/releases/download/${version}`));
-  assert.ok(quickstart.includes(`BUNDLE=${links[0][2]}`));
   for (const asset of ['CATALOG.md', 'BUNDLE-SHA256SUMS']) {
     assert.ok(vision.includes(`/releases/download/${version}/${asset}`));
   }
   assert.doesNotMatch(vision + quickstart, /capability-verifier[^\s)]*v1\.3\.0/);
 });
 
-test('portable examples stay explicitly separate from live robot verification and the fixture demo', () => {
+test('the supported quickstart does not require checking out an archived repo', () => {
   assert.match(vision, /No simulator,\nrobot, model call, or live human review is involved/);
-  assert.match(quickstart, /it is not the output of the demo you just ran/);
-  assert.match(quickstart, /v1\.0\.1/);
-  assert.match(quickstart, /v1\.1\.0/);
+  assert.match(quickstart, /Living-Proof-Labs\/verification-report-template/);
+  assert.match(quickstart, /historical bundles are separate from the report your workflow produces/);
+  assert.doesNotMatch(quickstart, /livingproof-verification|capability-verifier/);
 });

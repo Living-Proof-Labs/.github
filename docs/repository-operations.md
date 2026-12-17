@@ -199,13 +199,13 @@ workflow when a write is intended.
 
 Queue enrollment and required-check enrollment are separate. The desired policy
 requires a trusted completeness gate, bound to GitHub Actions App `15368`, on
-every merge-queue repository that already reports one on `merge_group`:
+every active merge-queue repository that already reports one on `merge_group`:
 
-- `.github` and `verification-reports-action`: `Repository verification gate`
+- `.github`: `Repository verification gate`
 - `livingproof-booster-t1`, `livingproof-unitree-g1`, and `livingproof-unitree-go1`: `Robot verification gate`
 - `livingproof-sim-gazebo`: `Gazebo verification gate`
-- `capability-verifier`, `collaboration-guidelines`, `living-proof-labs.github.io`, `livingproof`,
-  `livingproof-capability-report`, `livingproof-common`, `livingproof-evaluator`,
+- `collaboration-guidelines`, `living-proof-labs.github.io`, `livingproof`,
+  `livingproof-common`, `livingproof-evaluator`,
   `livingproof-evaluator-run`, `livingproof-evaluator-scenario`, `livingproof-reporter`,
   `livingproof-results`, `livingproof-results-github-actions`, `livingproof-sim-mujoco`,
   `livingproof-verifier`, `livingproof-worlds`, `report-action`, `robot-capability-specs`,
