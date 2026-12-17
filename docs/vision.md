@@ -196,7 +196,8 @@ produces insufficient evidence. Today's demonstration uses deterministic checks,
 scripted mock agent assessments, and recorded human assessments. No simulator,
 robot, model call, or live human review is involved.
 
-**Download a complete example** from [capability verifier v1.16.3](https://github.com/Living-Proof-Labs/capability-verifier/releases/tag/v1.16.3):
+**Download a historical example** from the archived
+[capability verifier v1.16.3](https://github.com/Living-Proof-Labs/capability-verifier/releases/tag/v1.16.3):
 
 - [Baseline pass](https://github.com/Living-Proof-Labs/capability-verifier/releases/download/v1.16.3/capability-verifier-v1.16.3-baseline-9c83a567-9471-5c0d-ba5b-9c8c906e215d-amd64-43152187237-1.zip): 120 milliseconds meets the 500-millisecond limit.
 - [Stricter requirement](https://github.com/Living-Proof-Labs/capability-verifier/releases/download/v1.16.3/capability-verifier-v1.16.3-strict-956003ea-bd3a-5cc6-8ec2-f3f737c6529d-amd64-43152187237-1.zip): 300 milliseconds exceeds the 250-millisecond limit.

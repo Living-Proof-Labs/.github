@@ -26,10 +26,10 @@ test('the dated one-trial example keeps its Wilson rounding and robot-width arit
 test('the guide links the dated evidence and current report/manual destinations over HTTPS', () => {
   const external = [...guide.matchAll(/\]\((https?:\/\/[^)]+)\)/g)].map((match) => match[1]);
   assert.deepEqual(external.sort(), [
-    'https://docs.livingprooflabs.com/livingproof-verification/',
+    'https://docs.livingprooflabs.com/livingproof-reporter/examples/pass/',
     'https://docs.livingprooflabs.com/livingproof-verification/reports/booster-t1/stock-mujoco-corner-left/runs/44253837813/',
-    'https://docs.livingprooflabs.com/capability-verifier/',
-    'https://docs.livingprooflabs.com/livingproof-capability-report/',
+    'https://docs.livingprooflabs.com/livingproof-verifier/',
+    'https://docs.livingprooflabs.com/livingproof-reporter/',
   ].sort());
   // These offline assertions protect destinations, not live HTTP availability.
 });

@@ -2,6 +2,12 @@
 
 # Verification architecture
 
+This page records the earlier verification architecture and its decisions.
+Archived repositories and old releases below are historical references, not
+current dependencies. For the maintained workflow, start with the
+[Quickstart](../quickstart.md), [Verifier](https://docs.livingprooflabs.com/livingproof-verifier/)
+and [Reporter](https://docs.livingprooflabs.com/livingproof-reporter/).
+
 Living Proof Labs verification turns a selected robot configuration, world,
 scenario, and policy into retained evidence, an authoritative assessment, and
 a report people can inspect. The same contracts support local development,

@@ -8,8 +8,8 @@ help us identify a requirement, evidence gap or useful next integration.
 ## Choose the owner
 
 - For a capability requirement, start with the [specifications manual](https://docs.livingprooflabs.com/robot-capability-specs/).
-- For fixture execution or evidence collection, use the [verifier manual](https://docs.livingprooflabs.com/capability-verifier/).
-- For grading and report behavior, use the [reporter manual](https://docs.livingprooflabs.com/livingproof-capability-report/).
+- For fixture execution or evidence collection, use the [verifier manual](https://docs.livingprooflabs.com/livingproof-verifier/).
+- For viewing and reporting on saved results, use the [reporter manual](https://docs.livingprooflabs.com/livingproof-reporter/).
 - For commands, plugins and installation, use the [LivingProof manual](https://docs.livingprooflabs.com/livingproof/).
 - For this introduction, terminology, architecture or directory, [open an organization documentation issue](https://github.com/Living-Proof-Labs/.github/issues).
 
