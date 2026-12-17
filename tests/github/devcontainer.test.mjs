@@ -30,6 +30,7 @@ test('tools/task.sh and tools/with-node.sh work with PATH-provided task and Node
   mkdirSync(tempTools, { recursive: true });
   copyFileSync(new URL('tools/task.sh', root), path.join(tempTools, 'task.sh'));
   copyFileSync(new URL('tools/with-node.sh', root), path.join(tempTools, 'with-node.sh'));
+  copyFileSync(new URL('tools/activate-node.sh', root), path.join(tempTools, 'activate-node.sh'));
 
   const bin = path.join(temp, 'bin');
   mkdirSync(bin, { recursive: true });
@@ -62,6 +63,14 @@ test('tools/task.sh and tools/with-node.sh work with PATH-provided task and Node
   assert.equal(nodeResult.status, 0, nodeResult.stderr);
   assert.equal(nodeResult.stdout.trim(), 'node:-e ok');
 
+  const activateResult = spawnSync('bash', ['-c', 'source tools/activate-node.sh'], {
+    cwd: temp,
+    env,
+    encoding: 'utf8',
+  });
+  assert.equal(activateResult.status, 0, activateResult.stderr);
+  assert.match(activateResult.stdout, /Using v24\.24\.0 from PATH/);
+
   writeFileSync(
     fakeNode,
     '#!/bin/sh\nif [ "${1:-}" = "--version" ]; then echo "v18.19.0"; exit 0; fi\nexit 0\n',
@@ -73,4 +82,11 @@ test('tools/task.sh and tools/with-node.sh work with PATH-provided task and Node
     encoding: 'utf8',
   });
   assert.equal(oldNodeResult.status, 69);
+
+  const oldActivateResult = spawnSync('bash', ['-c', 'source tools/activate-node.sh'], {
+    cwd: temp,
+    env,
+    encoding: 'utf8',
+  });
+  assert.equal(oldActivateResult.status, 69);
 });

@@ -9,6 +9,6 @@ if [ -n "$node" ]; then
 elif command -v node >/dev/null 2>&1 && [[ "$(node --version)" =~ ^v2[24]\. ]]; then
   echo "Using $(node --version) from PATH."
 else
-  echo 'Node 24 is not installed. Run: task setup' >&2
+  echo 'Node 22/24 is not installed. Run: bash tools/setup.sh' >&2
   return 69 2>/dev/null || exit 69
 fi

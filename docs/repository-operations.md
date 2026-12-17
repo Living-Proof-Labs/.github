@@ -16,9 +16,9 @@ credential and environment configuration.
 | `task github:settings:check` | Read-only audit; drift or unverified state fails |
 
 In the shared devcontainer, Task and Node 24 are already installed. On a host
-without Node 24, run `bash tools/setup.sh` once and then `task <task>` or
-`bash tools/task.sh <task>`. Tools stay in `.tools/`; setup neither uses
-`sudo` nor changes a shell profile.
+without them, install Task 3.54.0 and run `bash tools/setup.sh` once for pinned
+Node, then use `task <task>` or `bash tools/task.sh <task>`. Node stays in
+`.tools/`; setup neither uses `sudo` nor changes a shell profile.
 
 ## Settings ownership
 

@@ -31,7 +31,7 @@ together here; no settings source is downloaded from collaboration-guidelines.
 | Preview the local policy | `task github:settings:reconcile -- --dry-run` | Plans every canonical inventory repository; no writes |
 | Apply reviewed policy | Repository-settings workflow on `main` | Bound preview (`apply=false`), then apply (`apply=true`); both start from `main` with no required reviewers |
 
-If Node 24 is not installed on a Debian host, run `bash tools/setup.sh` once, then use
+If Task or Node 24 is not installed on a Debian host, install Task 3.54.0 and run `bash tools/setup.sh` once, then use
 `task <task>` (or `bash tools/task.sh <task>`). The local setup uses no `sudo`, does not modify
 shell profiles, and keeps Node in this checkout. Codespaces and devcontainers use the shared
 `browser-development` image (`.devcontainer/devcontainer.json`), which already provides Task and Node 24.
