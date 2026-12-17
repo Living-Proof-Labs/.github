@@ -131,23 +131,34 @@ test('release calls the shared workflow at one published tag and passes only dra
   }
   assert.doesNotMatch(release, /inherit|expected-version|expected-commit/);
   const publishImage = jobBlock(verify, 'publish-browser-development');
+  const verifyImage = jobBlock(verify, 'verify-browser-development');
+  const publishImageRelease = jobBlock(verify, 'publish-browser-development-release');
   assert.match(
-    publishImage,
+    publishImageRelease,
     new RegExp(`Living-Proof-Labs/release-action/\\.github/actions/publish-draft-release@${tagMatch[1].replace(/\./g, '\\.')}`),
     'publish-draft-release action must match semantic-release workflow tag',
   );
+  assert.match(publishImageRelease, /needs: \[verification-gate, release, publish-browser-development, verify-browser-development\]/);
+  assert.match(publishImage, /concurrency:\n {6}group: publish-browser-development\n {6}cancel-in-progress: false/);
+  assert.match(publishImageRelease, /concurrency:\n {6}group: publish-browser-development\n {6}cancel-in-progress: false/);
+  assert.match(verifyImage, /docker logout ghcr\.io/);
   assert.doesNotMatch(stripComments(publishImage), /\b(environment|secrets\.)\b/);
+  assert.doesNotMatch(stripComments(publishImageRelease), /\b(environment|secrets\.)\b/);
 });
 
-test('only release and publish-browser-development may write contents and workflow default stays read-only', () => {
+test('only release and publish-browser-development-release may write contents and workflow default stays read-only', () => {
   assert.deepEqual(mapping(release, 'permissions'), { contents: 'write' });
   const publishImage = jobBlock(verify, 'publish-browser-development');
-  assert.deepEqual(mapping(publishImage, 'permissions'), { contents: 'write', packages: 'write' });
+  const publishImageRelease = jobBlock(verify, 'publish-browser-development-release');
+  assert.deepEqual(mapping(publishImage, 'permissions'), { contents: 'read', packages: 'write' });
+  assert.deepEqual(mapping(publishImageRelease, 'permissions'), { contents: 'write' });
   assert.match(verify, /^permissions:\n  contents: read\njobs:/m);
-  for (const job of jobNames(verify).filter(name => name !== 'release' && name !== 'publish-browser-development')) {
+  for (const job of jobNames(verify).filter(name => name !== 'release' && name !== 'publish-browser-development-release')) {
     const perms = mapping(jobBlock(verify, job), 'permissions');
     assert.notEqual(perms.contents, 'write', `${job} must not write contents`);
-    assert.notEqual(perms.packages, 'write', `${job} must not write packages`);
+    if (job !== 'publish-browser-development') {
+      assert.notEqual(perms.packages, 'write', `${job} must not write packages`);
+    }
   }
 });
 

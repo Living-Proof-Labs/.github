@@ -362,12 +362,15 @@ jobs:
     with:
       draft-release: ${{ needs.verification-gate.outputs.image-changed == 'true' }}
   publish-browser-development:
-    name: Publish browser-development image and release
+    name: Publish browser-development image
     needs: [verification-gate, release]
     if: ${{ !cancelled() && needs.verification-gate.result == 'success' && needs.verification-gate.outputs.image-changed == 'true' && needs.release.result == 'success' && needs.release.outputs.draft-created == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    concurrency:
+      group: publish-browser-development
+      cancel-in-progress: false
     runs-on: ubuntu-24.04
     permissions:
-      contents: write
+      contents: read
       packages: write
     outputs:
       version: ${{ steps.publish.outputs.version }}
@@ -404,16 +407,6 @@ jobs:
             artifacts/SHA256SUMS
           retention-days: 14
           if-no-files-found: error
-      - name: Undraft repository release with image reference
-        uses: Living-Proof-Labs/release-action/.github/actions/publish-draft-release@v1.5.15
-        with:
-          tag: ${{ needs.release.outputs.git-tag }}
-          assets: |
-            artifacts/browser-development-image.json
-            artifacts/SHA256SUMS
-          asset-policy: strict
-          notes-append-file: artifacts/browser-development-notes.md
-          token: ${{ github.token }}
   verify-browser-development:
     name: Verify published browser-development image
     needs: [release, publish-browser-development]
@@ -440,9 +433,12 @@ jobs:
         with:
           name: browser-development-image
           path: artifacts
-      - name: Anonymously pull published multi-arch image and verify digest and offline Chromium smoke test
+      - name: Anonymously pull published multi-arch image and verify tag, digest, and offline Chromium smoke test
         run: |
           docker logout ghcr.io >/dev/null 2>&1 || true
+          tag_ref="$(node -e "const d = JSON.parse(require('node:fs').readFileSync('artifacts/browser-development-image.json', 'utf8')); console.log(d.image + ':' + d.version)")"
+          resolved_digest="$(docker buildx imagetools inspect "${tag_ref}" --format '{{json .Manifest}}' | node -e "const m = JSON.parse(require('node:fs').readFileSync(0, 'utf8')); process.stdout.write(m.digest)")"
+          test "${resolved_digest}" = "${EXPECTED_DIGEST}"
           docker pull "${IMAGE_REF}"
           actual_arch="$(docker image inspect --format '{{.Architecture}}' "${IMAGE_REF}")"
           test "${actual_arch}" = "${EXPECTED_ARCH}"
@@ -457,4 +453,30 @@ jobs:
             "${IMAGE_REF}" bash /tmp/smoke-test.sh
         env:
           IMAGE_REF: ${{ needs.publish-browser-development.outputs.reference }}
+          EXPECTED_DIGEST: ${{ needs.publish-browser-development.outputs.digest }}
           EXPECTED_ARCH: ${{ matrix.arch }}
+  publish-browser-development-release:
+    name: Publish repository release with browser-development image
+    needs: [verification-gate, release, publish-browser-development, verify-browser-development]
+    if: ${{ !cancelled() && needs.verification-gate.result == 'success' && needs.verification-gate.outputs.image-changed == 'true' && needs.release.result == 'success' && needs.release.outputs.draft-created == 'true' && needs.publish-browser-development.result == 'success' && needs.verify-browser-development.result == 'success' && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    concurrency:
+      group: publish-browser-development
+      cancel-in-progress: false
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: browser-development-image
+          path: artifacts
+      - name: Undraft repository release with verified image reference
+        uses: Living-Proof-Labs/release-action/.github/actions/publish-draft-release@v1.5.15
+        with:
+          tag: ${{ needs.release.outputs.git-tag }}
+          assets: |
+            artifacts/browser-development-image.json
+            artifacts/SHA256SUMS
+          asset-policy: strict
+          notes-append-file: artifacts/browser-development-notes.md
+          token: ${{ github.token }}

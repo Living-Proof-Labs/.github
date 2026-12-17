@@ -88,11 +88,11 @@ const refs = ['refs/heads/main', 'refs/heads/topic', 'refs/pull/1/merge', 'refs/
 test('the model reproduces the observed runs: a pull request skips the strict audit and the release, a push skips the settings report', () => {
   assert.deepEqual(
     names.filter(n => simulate('pull_request', 'refs/pull/1/merge', {}, { imageChanged: 'false' })[n] === 'skipped').sort(),
-    ['browser-development', 'publish-browser-development', 'pypi-reconcile', 'release', 'trusted-repository-settings', 'verify-browser-development'],
+    ['browser-development', 'publish-browser-development', 'publish-browser-development-release', 'pypi-reconcile', 'release', 'trusted-repository-settings', 'verify-browser-development'],
   );
   assert.deepEqual(
     names.filter(n => simulate('pull_request', 'refs/pull/1/merge', {}, { imageChanged: 'true' })[n] === 'skipped').sort(),
-    ['publish-browser-development', 'pypi-reconcile', 'release', 'trusted-repository-settings', 'verify-browser-development'],
+    ['publish-browser-development', 'publish-browser-development-release', 'pypi-reconcile', 'release', 'trusted-repository-settings', 'verify-browser-development'],
   );
   const pushUnchanged = simulate('push', 'refs/heads/main', {}, { imageChanged: 'false' });
   assert.equal(pushUnchanged['repository-settings'], 'skipped', 'the report job is skipped on every push, by design');
@@ -100,6 +100,7 @@ test('the model reproduces the observed runs: a pull request skips the strict au
   assert.equal(pushUnchanged['verification-gate'], 'success');
   assert.equal(pushUnchanged['publish-browser-development'], 'skipped');
   assert.equal(pushUnchanged['verify-browser-development'], 'skipped');
+  assert.equal(pushUnchanged['publish-browser-development-release'], 'skipped');
 });
 
 test('a push to main whose gate passed publishes: the release job runs even though a job in its ancestry was skipped', () => {
@@ -111,6 +112,7 @@ test('a push to main whose gate passed publishes: the release job runs even thou
   assert.equal(pushChanged.release, 'success');
   assert.equal(pushChanged['publish-browser-development'], 'success');
   assert.equal(pushChanged['verify-browser-development'], 'success');
+  assert.equal(pushChanged['publish-browser-development-release'], 'success');
 });
 
 test('nothing but a push to main can publish code or browser-development images, whatever the other jobs do', () => {
@@ -120,6 +122,7 @@ test('nothing but a push to main can publish code or browser-development images,
     assert.equal(r.release, 'skipped', `${event} ${ref} imageChanged=${imageChanged}`);
     assert.equal(r['publish-browser-development'], 'skipped', `${event} ${ref} imageChanged=${imageChanged}`);
     assert.equal(r['verify-browser-development'], 'skipped', `${event} ${ref} imageChanged=${imageChanged}`);
+    assert.equal(r['publish-browser-development-release'], 'skipped', `${event} ${ref} imageChanged=${imageChanged}`);
   }
 });
 
@@ -133,13 +136,18 @@ test('a failed, cancelled or skipped verification job on a push to main prevents
       assert.equal(r.release, 'skipped', `imageChanged=${imageChanged} ${job} ${outcome} must not publish`);
       assert.equal(r['publish-browser-development'], 'skipped');
       assert.equal(r['verify-browser-development'], 'skipped');
+      assert.equal(r['publish-browser-development-release'], 'skipped');
     }
   }
   const noDraft = simulate('push', 'refs/heads/main', {}, { imageChanged: 'true', draftCreated: 'false' });
   assert.equal(noDraft['publish-browser-development'], 'skipped');
   assert.equal(noDraft['verify-browser-development'], 'skipped');
+  assert.equal(noDraft['publish-browser-development-release'], 'skipped');
   const publishFailed = simulate('push', 'refs/heads/main', { 'publish-browser-development': 'failure' }, { imageChanged: 'true' });
   assert.equal(publishFailed['verify-browser-development'], 'skipped');
+  assert.equal(publishFailed['publish-browser-development-release'], 'skipped');
+  const verifyFailed = simulate('push', 'refs/heads/main', { 'verify-browser-development': 'failure' }, { imageChanged: 'true' });
+  assert.equal(verifyFailed['publish-browser-development-release'], 'skipped', 'draft release stays unpublished if anonymous GHCR verify fails');
 });
 
 test('the release job never runs after a failed gate, even though it names a status function', () => {

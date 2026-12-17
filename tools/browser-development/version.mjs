@@ -154,7 +154,11 @@ export async function fetchRegistryTags({
     }
     const linkHeader = response.headers?.get?.('link') ?? '';
     const nextMatch = /<([^>]+)>;\s*rel="next"/i.exec(linkHeader);
-    url = nextMatch ? new URL(nextMatch[1], url).toString() : null;
+    const nextUrl = nextMatch ? new URL(nextMatch[1], url) : null;
+    if (nextUrl && nextUrl.origin !== 'https://ghcr.io') {
+      throw new Error(`Refusing off-origin GHCR pagination URL: ${nextUrl.origin}`);
+    }
+    url = nextUrl ? nextUrl.toString() : null;
   }
   return { packageExists: true, tags };
 }

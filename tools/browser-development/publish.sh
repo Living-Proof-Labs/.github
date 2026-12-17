@@ -61,7 +61,7 @@ require_absent() {
     rm -f "$error"
     return 1
   fi
-  if grep -Eiq 'manifest unknown|no such manifest|manifest.*not found' "$error"; then
+  if grep -Eiq 'manifest unknown|no such manifest|manifest.*not found|:[[:space:]]*not found$' "$error"; then
     rm -f "$error"
     return 0
   fi

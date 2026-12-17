@@ -3,15 +3,13 @@ FROM ghcr.io/astral-sh/uv:0.13.15@sha256:9e1afff0fa28872489c48436636abdb8b81f1a7
 
 FROM mcr.microsoft.com/playwright/python:v1.66.0-noble@sha256:3bf4f79ee1a783259b966e0b6f5ec2275c50090afdcb08b12bb4cc03d53396d0 AS browser-development
 
-ARG VERSION=0.0.0
 ARG TASK_VERSION=3.54.0
 ARG NODE_VERSION=24.24.0
 
 LABEL org.opencontainers.image.title="browser-development" \
       org.opencontainers.image.description="Shared browser-development image with Python 3.12, Playwright browsers, uv, Task, and Node 24." \
       org.opencontainers.image.source="https://github.com/Living-Proof-Labs/.github" \
-      org.opencontainers.image.licenses="Apache-2.0" \
-      org.opencontainers.image.version="${VERSION}"
+      org.opencontainers.image.licenses="Apache-2.0"
 
 COPY --from=uv-tools /uv /uvx /usr/local/bin/
 

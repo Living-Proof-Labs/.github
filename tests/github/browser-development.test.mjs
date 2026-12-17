@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
@@ -194,6 +194,173 @@ test('version.mjs queries GHCR tags/manifests/blobs and fails closed on registry
     }),
     /HTTP 500/,
   );
+
+  await assert.rejects(
+    fetchRegistryTags({
+      imageRepository: 'living-proof-labs/browser-development',
+      token: 'tok',
+      fetchImpl: async () => mkResponse(
+        200,
+        { tags: ['1.0.0'] },
+        { link: '<https://evil.example/v2/tags/list?last=1.0.0>; rel="next"' },
+      ),
+    }),
+    /off-origin/,
+  );
+});
+
+test('publish.sh handles initial package absence, Buildx not found on existing packages, and fail-closed errors', () => {
+  const runPublish = ({ packageExists, inspectBehavior }) => {
+    const dir = mkdtempSync(join(tmpdir(), 'bd-pub-'));
+    try {
+      const binDir = join(dir, 'bin');
+      const toolsDir = join(dir, 'tools/browser-development');
+      const candDir = join(dir, 'artifacts/browser-development-candidate');
+      mkdirSync(binDir, { recursive: true });
+      mkdirSync(toolsDir, { recursive: true });
+      mkdirSync(candDir, { recursive: true });
+      for (const file of ['publish.sh', 'version.mjs', 'record-index.mjs', 'version-floor.txt']) {
+        copyFileSync(new URL(`../../tools/browser-development/${file}`, import.meta.url), join(toolsDir, file));
+      }
+      chmodSync(join(toolsDir, 'publish.sh'), 0o755);
+
+      const sha = 'e'.repeat(40);
+      const amdDigest = `sha256:${'b'.repeat(64)}`;
+      const armDigest = `sha256:${'c'.repeat(64)}`;
+      const idxDigest = `sha256:${'a'.repeat(64)}`;
+      const meta = { playwright_version: '1.66.0', node_version: '24.24.0', uv_version: '0.13.15', task_version: '3.54.0' };
+      for (const arch of ['amd64', 'arm64']) {
+        writeFileSync(join(candDir, `${arch}.tar.gz`), `archive-${arch}\n`);
+        writeFileSync(join(candDir, `${arch}.meta.json`), JSON.stringify(meta));
+        execFileSync('sha256sum', [`${arch}.tar.gz`], { cwd: candDir });
+        writeFileSync(join(candDir, `${arch}.sha256`), execFileSync('sha256sum', [`${arch}.tar.gz`], { cwd: candDir, encoding: 'utf8' }));
+      }
+
+      const fetchPreload = join(dir, 'mock-fetch.mjs');
+      writeFileSync(fetchPreload, `
+const mk = (status, body) => ({ ok: status >= 200 && status < 300, status, headers: { get: () => null }, json: async () => body });
+const pkgExists = ${String(Boolean(packageExists))};
+globalThis.fetch = async (url) => {
+  if (url.startsWith('https://ghcr.io/token')) return mk(200, { token: 'tok' });
+  if (url.includes('/tags/list')) return pkgExists ? mk(200, { tags: ['1.0.0'] }) : mk(404, {});
+  if (url.includes('/manifests/1.0.0')) return mk(200, { config: { digest: 'sha256:cfg' } });
+  if (url.includes('/blobs/sha256:cfg')) return mk(200, { config: { Labels: { 'dev.livingprooflabs.playwright.version': '1.66.0' } } });
+  throw new Error('Unexpected fetch: ' + url);
+};
+`);
+
+      const ghStub = join(binDir, 'gh');
+      writeFileSync(ghStub, '#!/usr/bin/env bash\necho "true"\n');
+      chmodSync(ghStub, 0o755);
+
+      const gzipStub = join(binDir, 'gzip');
+      writeFileSync(gzipStub, '#!/usr/bin/env bash\necho "stub archive"\n');
+      chmodSync(gzipStub, 0o755);
+
+      const pushMarker = join(dir, 'docker-pushed.log');
+      const dockerStub = join(binDir, 'docker');
+      writeFileSync(dockerStub, `#!/usr/bin/env bash
+set -euo pipefail
+case "\${1:-}" in
+  load|login|logout|tag) exit 0 ;;
+  push) echo "\$2" >> ${JSON.stringify(pushMarker)}; exit 0 ;;
+  image)
+    shift 2
+    fmt=""; ref=""
+    while [[ \$# -gt 0 ]]; do
+      case "\$1" in --format) fmt="\$2"; shift 2 ;; *) ref="\$1"; shift ;; esac
+    done
+    case "\$fmt" in
+      '{{.Architecture}}') [[ "\$ref" == *-amd64 ]] && echo amd64 || echo arm64 ;;
+      '{{index .Config.Labels "org.opencontainers.image.revision"}}') echo "${sha}" ;;
+      '{{index .Config.Labels "org.opencontainers.image.source"}}') echo "https://github.com/Living-Proof-Labs/.github" ;;
+      '{{index .Config.Labels "dev.livingprooflabs.playwright.version"}}') echo "1.66.0" ;;
+      *) exit 1 ;;
+    esac
+    ;;
+  buildx)
+    shift
+    case "\${1:-}" in
+      imagetools)
+        shift
+        case "\${1:-}" in
+          create) exit 0 ;;
+          inspect)
+            shift
+            ref="\$1"; shift
+            if [[ "\$*" == *--format* ]]; then
+              if [[ "\$ref" == *-amd64 ]]; then echo '{"digest":"${amdDigest}"}'
+              elif [[ "\$ref" == *-arm64 ]]; then echo '{"digest":"${armDigest}"}'
+              else echo '{"digest":"${idxDigest}","manifests":[{"digest":"${amdDigest}","platform":{"os":"linux","architecture":"amd64"}},{"digest":"${armDigest}","platform":{"os":"linux","architecture":"arm64"}}]}'
+              fi
+              exit 0
+            fi
+            case ${JSON.stringify(inspectBehavior)} in
+              forbidden) echo "ERROR: failed to authorize: ... 403 Forbidden" >&2; exit 1 ;;
+              not_found) echo "ERROR: \${ref}: not found" >&2; exit 1 ;;
+              exists) echo "Name: \${ref}"; exit 0 ;;
+            esac
+            ;;
+        esac
+        ;;
+    esac
+    ;;
+esac
+`);
+      chmodSync(dockerStub, 0o755);
+
+      const outFile = join(dir, 'github-output.txt');
+      writeFileSync(outFile, '');
+      const res = spawnSync('bash', ['tools/browser-development/publish.sh'], {
+        cwd: dir,
+        encoding: 'utf8',
+        env: {
+          ...process.env,
+          PATH: `${binDir}:${process.env.PATH}`,
+          GH_TOKEN: 'stub-token',
+          GITHUB_REPOSITORY: 'Living-Proof-Labs/.github',
+          GITHUB_SHA: sha,
+          GITHUB_ACTOR: 'antigravity-living-proof-labs[bot]',
+          RELEASE_TAG: 'v1.0.0',
+          GITHUB_OUTPUT: outFile,
+          NODE_OPTIONS: `--import=${fetchPreload}`,
+        },
+      });
+      return {
+        status: res.status,
+        stderr: res.stderr,
+        output: readFileSync(outFile, 'utf8'),
+        pushed: spawnSync('test', ['-f', pushMarker]).status === 0,
+        record: spawnSync('test', ['-f', join(dir, 'artifacts/browser-development-image.json')]).status === 0
+          ? JSON.parse(readFileSync(join(dir, 'artifacts/browser-development-image.json'), 'utf8'))
+          : null,
+        sums: spawnSync('test', ['-f', join(dir, 'artifacts/SHA256SUMS')]).status === 0
+          ? readFileSync(join(dir, 'artifacts/SHA256SUMS'), 'utf8')
+          : '',
+      };
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  };
+
+  const first = runPublish({ packageExists: false, inspectBehavior: 'forbidden' });
+  assert.equal(first.status, 0, first.stderr);
+  assert.equal(first.pushed, true);
+  assert.equal(first.record?.version, '1.0.0');
+  assert.match(first.sums, /browser-development-image\.json/);
+
+  const next = runPublish({ packageExists: true, inspectBehavior: 'not_found' });
+  assert.equal(next.status, 0, next.stderr);
+  assert.equal(next.pushed, true);
+  assert.equal(next.record?.version, '1.0.1');
+
+  const authFail = runPublish({ packageExists: true, inspectBehavior: 'forbidden' });
+  assert.notEqual(authFail.status, 0);
+  assert.equal(authFail.pushed, false, '403 Forbidden when packageExists=true must fail before docker push');
+
+  const existsFail = runPublish({ packageExists: true, inspectBehavior: 'exists' });
+  assert.notEqual(existsFail.status, 0);
+  assert.equal(existsFail.pushed, false, 'existing immutable tag must fail before docker push');
 });
 
 test('image-changed.mjs detects Dockerfile and tool changes accurately across git events', () => {
@@ -310,10 +477,13 @@ test('record-index.mjs validates multi-arch digests and metadata parity and form
   }), /Architecture mismatch for playwright_version/);
 });
 
-test('verify.yml builds multi-arch candidates offline and verifies published GHCR image anonymously', () => {
+test('verify.yml builds multi-arch candidates offline, verifies GHCR anonymously, and undrafts release afterward', () => {
   const verify = read('.github/workflows/verify.yml');
   assert.match(verify, /browser-development-changes:/);
   assert.match(verify, /browser-development:/);
+  assert.match(verify, /publish-browser-development:/);
+  assert.match(verify, /verify-browser-development:/);
+  assert.match(verify, /publish-browser-development-release:/);
   assert.match(verify, /runner: ubuntu-24\.04/);
   assert.match(verify, /runner: ubuntu-24\.04-arm/);
   assert.match(verify, /publish-draft-release@v\d+\.\d+\.\d+/);
@@ -322,5 +492,7 @@ test('verify.yml builds multi-arch candidates offline and verifies published GHC
   assert.match(verify, /notes-append-file: artifacts\/browser-development-notes\.md/);
   assert.match(verify, /token: \$\{\{ github\.token \}\}/);
   assert.match(verify, /docker logout ghcr\.io/);
+  assert.match(verify, /docker buildx imagetools inspect "\$\{tag_ref\}"/);
   assert.match(verify, /docker pull "\$\{IMAGE_REF\}"/);
+  assert.equal(read('.dockerignore'), '*\n');
 });

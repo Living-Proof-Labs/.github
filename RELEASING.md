@@ -111,21 +111,25 @@ Changes elsewhere in the repository skip the image build.
 
 - On a `push` to `main` where `browser-development` changed, `release` passes
   `draft-release: true` to the shared workflow so the repository tag and
-  Release remain a draft while `publish-browser-development` runs.
+  Release remain a draft while `publish-browser-development` and
+  `verify-browser-development` run.
 - `publish-browser-development` runs only on a `push` to `refs/heads/main`
   after `verification-gate` succeeds and `release` created a draft Release,
-  using only the workflow `GITHUB_TOKEN` (`contents: write` and
-  `packages: write`) with no deployment environment, secrets, or App token.
+  serialized under `concurrency`, using only the workflow `GITHUB_TOKEN`
+  (`contents: read` and `packages: write`) with no deployment environment,
+  secrets, or App token.
 - The published image uses its own semantic version sequence starting at
   `1.0.0` (bumping minor when the base Playwright major or minor version
   changes, and patch otherwise). Never overwrite an existing image tag or push
   floating tags.
-- After pushing the multi-arch OCI index, `publish-browser-development` calls
-  `Living-Proof-Labs/release-action/.github/actions/publish-draft-release` to
-  undraft the repository Release and append the Playwright version and
+- `verify-browser-development` anonymously resolves the version tag digest and
+  pulls and smoke-tests both `linux/amd64` and `linux/arm64` from GHCR before
+  the Release can leave draft state.
+- `publish-browser-development-release` then runs
+  `Living-Proof-Labs/release-action/.github/actions/publish-draft-release`
+  with `contents: write` only after both architectures verify cleanly,
+  undrafting the repository Release and appending the Playwright version and
   published multi-arch digest to its release notes.
-- `verify-browser-development` then anonymously pulls each platform from
-  GHCR and runs the offline Chromium smoke test before marking the run green.
 
 ## Pinning a release from the documentation publisher
 

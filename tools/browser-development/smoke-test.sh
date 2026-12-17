@@ -46,7 +46,7 @@ if [[ -z "$browser_bin" || ! -x "$browser_bin" ]]; then
 fi
 
 echo "Running headless Chromium smoke test with $browser_bin"
-dom_out="$("$browser_bin" --headless --no-sandbox --disable-gpu --dump-dom 'data:text/html,<title>smoke</title><h1>browser-development-ok</h1>' 2>/dev/null || true)"
+dom_out="$("$browser_bin" --headless --no-sandbox --disable-gpu --dump-dom 'data:text/html,<title>smoke</title><h1>browser-development-ok</h1>' 2>&1 || true)"
 if [[ "$dom_out" != *"browser-development-ok"* ]]; then
   echo "Headless Chromium did not render expected DOM: $dom_out" >&2
   exit 1

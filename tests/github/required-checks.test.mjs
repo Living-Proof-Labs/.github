@@ -365,7 +365,7 @@ describe('Complete verification gate', () => {
   });
   test('workflow aggregate always runs and consumes every other verification job', () => {
     // Release and post-release image publish/verify jobs are not verification evidence: they run after the gate.
-    const postGateJobs = ['verification-gate', 'release', 'publish-browser-development', 'verify-browser-development'];
+    const postGateJobs = ['verification-gate', 'release', 'publish-browser-development', 'verify-browser-development', 'publish-browser-development-release'];
     const workflow = readFileSync(new URL('../../.github/workflows/verify.yml', import.meta.url), 'utf8');
     const jobs = [...workflow.matchAll(/^  ([\w-]+):$/gm)].map(m => m[1]).filter(j => !postGateJobs.includes(j) && !['pull_request','merge_group','push','schedule','workflow_dispatch'].includes(j));
     assert.deepEqual(jobs.sort(), [...verificationJobs].sort());
