@@ -42,6 +42,7 @@ describe('Merge-queue review contracts', () => {
       'livingproof-verifier',
       'livingproof-worlds',
       'pypi-action',
+      'release-qualification',
       'release-action',
       'report-action',
       'robot-capability-specs',
@@ -49,7 +50,7 @@ describe('Merge-queue review contracts', () => {
       'verify-action',
       'website',
     ]);
-    assert.equal(inventory.repositories.length, 30);
+    assert.equal(inventory.repositories.length, 31);
     validatePolicy(policy);
     validateRequiredChecks(policy, inventory);
     assert.deepEqual(Object.keys(policy.required_checks_by_repository), [
@@ -128,6 +129,7 @@ describe('Merge-queue review contracts', () => {
     const pendingGate = {
       // The separate Health library still has no merge-group gate.
       'livingproof-health': 'left to Keel: no merge_group trigger and no completeness gate',
+      'release-qualification': 'qualification publishing has no merge_group completeness gate yet',
       'verification-report-template': 'manual customer example; no merge_group completeness gate',
     };
     const queued = Object.keys(policy.merge_queue_by_repository);

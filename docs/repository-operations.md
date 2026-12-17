@@ -161,6 +161,21 @@ fresh reviewed preview before retry. GitHub cannot atomically bind these reads
 to writes; external changes in that interval remain a risk. Pages setup does not
 deploy content. Manual-only settings remain explicitly unverified by this controller.
 
+## Release qualification Pages
+
+Use the single-repository Pages plan and apply for this repository, not a fleet-wide write:
+
+```sh
+task github:pages:setup -- --repo release-qualification --dry-run --plan-output pages-plan.json
+# Review the plan before applying it.
+task github:pages:setup -- --repo release-qualification --apply --expected-plan pages-plan.json
+```
+
+The Pages controller manages the source and HTTPS policy, not deployment
+environments. Keep `release-qualification`'s `github-pages` environment restricted
+to the exact `main` branch (no tag rules) and verify it separately. Applying
+repository settings does not deploy or verify the qualification manual.
+
 ## Apply the local policy with a token
 
 [`scripts/apply-repo-policy`](../scripts/apply-repo-policy) compares the policy
