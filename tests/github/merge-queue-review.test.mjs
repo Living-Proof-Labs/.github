@@ -165,8 +165,10 @@ describe('Merge-queue review contracts', () => {
       /excluded/);
     await assert.rejects(writeSettings(api, inventory, repo, policy, { method: 'PATCH' }),
       /Unregistered write refused/);
-    assert.match(readFileSync(path.join(root, 'docs/index.md'), 'utf8'),
-      /Archived reference: \[unitree-foxglove-sdk\]\(https:\/\/github\.com\/Living-Proof-Labs\/unitree-foxglove-sdk\)/);
+    const indexDoc = readFileSync(path.join(root, 'docs/index.md'), 'utf8');
+    assert.match(indexDoc,
+      /Archived reference: `unitree-foxglove-sdk`, a robot visualization example, is\s+archived and private/);
+    assert.doesNotMatch(indexDoc, /https:\/\/github\.com\/Living-Proof-Labs\/unitree-foxglove-sdk/i);
   });
 
   test('the required verification workflow reports the same gate on merge_group', () => {

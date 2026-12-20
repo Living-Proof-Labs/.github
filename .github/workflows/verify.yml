@@ -27,7 +27,7 @@ jobs:
       - run: task verify
       # PRs, merge queues, and main pushes validate directory links; full manual
       # release freshness runs on schedule as an informational check only.
-      - name: Check live manual URLs and archived status
+      - name: Check live manual URLs, archived status, and public visibility
         if: github.event_name != 'schedule'
         run: task docs:check:live -- --directory-only
         env:

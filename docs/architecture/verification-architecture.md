@@ -3,8 +3,8 @@
 # Verification architecture
 
 This page records the earlier verification architecture and its decisions.
-Archived repositories and old releases below are historical references, not
-current dependencies. For the maintained workflow, start with the
+Archived repositories and old releases below are historical references (now
+private), not current dependencies. For the maintained workflow, start with the
 [Quickstart](../quickstart.md), [Verifier](https://docs.livingprooflabs.com/livingproof-verifier/)
 and [Reporter](https://docs.livingprooflabs.com/livingproof-reporter/).
 
@@ -16,7 +16,7 @@ automated workflows, and future customer-owned verification projects.
 This page describes the delivered architecture (as of November 2026) and its
 tracked migrations. The Action is the way each robot repository publishes its
 own report; Unitree G1, Go1 and Booster T1 are being moved onto
-[verification-reports-action](https://github.com/Living-Proof-Labs/verification-reports-action/blob/v2.1.0/README.md)
+`verification-reports-action` (`v2.1.0`, archived and private)
 ([.github #164](https://github.com/Living-Proof-Labs/.github/issues/164),
 [.github #173](https://github.com/Living-Proof-Labs/.github/issues/173)).
 It is not a claim that every integration or hardware deployment is complete:
@@ -79,15 +79,15 @@ results; it does not copy the execution, evaluation, or rendering engines.
 | Component | Responsibility | Boundary |
 | --- | --- | --- |
 | `.github` | Organization view, inventory, and this architecture | Does not become a verification engine |
-| Verification consumer | One selected baseline, verification lock, run/series selection, and publication settings | The Action is the way each robot repository publishes its own report; G1, Go1 and T1 are being moved onto [`verification-reports-action`](https://github.com/Living-Proof-Labs/verification-reports-action/blob/v2.1.0/README.md) ([.github #164](https://github.com/Living-Proof-Labs/.github/issues/164), [.github #173](https://github.com/Living-Proof-Labs/.github/issues/173)). Renovate is intended to bump the pinned inputs. Provenance checking is being added ([verification-reports-action #4](https://github.com/Living-Proof-Labs/verification-reports-action/issues/4), in review). [verifier #20](https://github.com/Living-Proof-Labs/capability-verifier/issues/20) (verifier-owned lock) is still open |
+| Verification consumer | One selected baseline, verification lock, run/series selection, and publication settings | The Action is the way each robot repository publishes its own report; G1, Go1 and T1 are being moved onto `verification-reports-action` (`v2.1.0`) ([.github #164](https://github.com/Living-Proof-Labs/.github/issues/164), [.github #173](https://github.com/Living-Proof-Labs/.github/issues/173)). Renovate is intended to bump the pinned inputs. Provenance checking is being added (`verification-reports-action` #4, in review). `capability-verifier` #20 (verifier-owned lock) is still open |
 | Robot repository | Robot manifest, adapter, assets, feature flags, simulator compatibility, and contract tests | Does not own the cross-robot verification baseline after the manifest migration |
 | `livingproof` | Discovery, installation, and local invocation of installed tools | Is not a required hop for an automated workflow |
-| `capability-verifier` | Resolve the lock, execute trials, retain evidence, and produce authoritative grades and comparisons | Remains the orchestration and grading authority. An internal grading interface is still open ([capability-verifier #21](https://github.com/Living-Proof-Labs/capability-verifier/issues/21)). Calling evaluators through the contract is still open ([capability-verifier #51](https://github.com/Living-Proof-Labs/capability-verifier/issues/51)) |
+| `capability-verifier` | Resolve the lock, execute trials, retain evidence, and produce authoritative grades and comparisons | Remains the orchestration and grading authority. An internal grading interface is still open (`capability-verifier` #21). Calling evaluators through the contract is still open (`capability-verifier` #51) |
 | `livingproof-evaluator` | Shared contract definitions at [v1.0.0](https://github.com/Living-Proof-Labs/livingproof-evaluator/releases/tag/v1.0.0), including [`schema/defs.schema.json`](https://github.com/Living-Proof-Labs/livingproof-evaluator/blob/v1.0.0/schema/defs.schema.json) | Evaluator identity, kind (`scenario` or `integrity`), execution (`deterministic` or `agentic`), and an input reference of role, URI, and SHA-256. The same tag publishes the shared result envelope, the optional 1.1 descriptor, and the run-integrity schemas. Observable vocabulary ([#2](https://github.com/Living-Proof-Labs/livingproof-evaluator/issues/2)) and the observation-binding format ([#3](https://github.com/Living-Proof-Labs/livingproof-evaluator/issues/3)) remain design. This repository ships no evaluator implementation. The `agentic` execution value is a contract field; human and agent evaluators remain unfinished on the [retained epic](https://github.com/Living-Proof-Labs/livingproof-evaluator/issues/1) |
 | `livingproof-evaluator-scenario` | Deterministic per-trial results at [v1.2.1](https://github.com/Living-Proof-Labs/livingproof-evaluator-scenario/releases/tag/v1.2.1), written by [`result.py`](https://github.com/Living-Proof-Labs/livingproof-evaluator-scenario/blob/v1.2.1/src/livingproof_evaluator_scenario/result.py) | Reads a `livingproof-hallway-evidence/2.0.0` manifest and each trial's observation JSON. Each `livingproof-evaluator-result/1.1.0` document records SHA-256 digests of the observation, the manifest, and the graded thresholds. Descriptor findings are empty in this release. MCAP reconstruction, the Gherkin step vocabulary, and observation bindings remain unfinished ([scenario #1](https://github.com/Living-Proof-Labs/livingproof-evaluator-scenario/issues/1)). The authoritative run grade stays with the verifier |
 | Simulator provider | Physics execution and observations | Does not grade capability |
 | `livingproof-worlds` | Versioned fixtures and engine representations | Adapter code performs engine conversion |
-| `livingproof-capability-report` | Render the verifier's stored run and series assessments (render-only since [v2.0.0](https://github.com/Living-Proof-Labs/livingproof-capability-report/releases/tag/v2.0.0); [#30](https://github.com/Living-Proof-Labs/livingproof-capability-report/issues/30) is done) | Must not recompute a grade or invent missing evidence |
+| `livingproof-capability-report` | Render the verifier's stored run and series assessments (render-only since `v2.0.0`; #30 is done) | Must not recompute a grade or invent missing evidence |
 | `livingproof-common` | Identity and build provenance | Is not a plugin manager, runner, or evaluator |
 
 ### Who owns what
@@ -160,7 +160,7 @@ trial is listed by seed and is not silently removed from a series.
 An evidence checksum, lock hash, and source-run link preserve provenance after
 an Actions artifact expires. They do not make expired evidence retrievable, so
 the published reports keep their own copies of the evidence they link
-([archived livingproof-verification #11](https://github.com/Living-Proof-Labs/livingproof-verification/issues/11),
+(archived `livingproof-verification` #11,
 repository archived 2026-11-24, done).
 
 Series comparison requires compatible inputs, versions, metrics, and
@@ -170,22 +170,22 @@ it never authorizes physical deployment.
 
 ## Current implementation
 
-[verification-reports-action](https://github.com/Living-Proof-Labs/verification-reports-action/blob/v2.1.0/README.md)
+`verification-reports-action` (`v2.1.0`, archived and private)
 is the way each robot repository publishes its own report. Unitree G1, Go1 and
 Booster T1 are being moved onto it
 ([.github #164](https://github.com/Living-Proof-Labs/.github/issues/164),
 [.github #173](https://github.com/Living-Proof-Labs/.github/issues/173)).
-At [v2.1.0](https://github.com/Living-Proof-Labs/verification-reports-action/releases/tag/v2.1.0)
+At `v2.1.0`
 the reusable workflow reads the caller's definitions and sibling lock files and
 uploads a `verification-report` artifact. The site step can then place a
 single-robot `reports/` section in that repository's documentation: an index of
 the latest result per scenario, per-scenario history, and a retained page per
 run. Renovate is intended to bump the pinned inputs in the robot repository.
 Provenance checking is being added
-([verification-reports-action #4](https://github.com/Living-Proof-Labs/verification-reports-action/issues/4),
+(`verification-reports-action` #4,
 in review). The released workflow records the lock's verifier commit and does
 not compare it yet.
-[Archived livingproof-verification](https://github.com/Living-Proof-Labs/livingproof-verification)
+Archived `livingproof-verification`
 (repository archived 2026-11-24) is the retired central consumer.
 `capability-verifier` grades and writes the assessment into the bundle;
 `livingproof-capability-report` (render-only since v2.0.0) only validates and
@@ -227,7 +227,7 @@ have since changed as described above.
   Their manifest and contract-test migrations (G1 #4, Go1 #4, T1 #7) retire them;
   these are unfinished.
 - The verifier does not yet own one verification lock that resolves robot
-  manifests and fans trials out ([verifier #20](https://github.com/Living-Proof-Labs/capability-verifier/issues/20)).
+  manifests and fans trials out (`capability-verifier` #20).
 - Gazebo cannot yet run robot verification; its adapter work
   ([livingproof-sim-gazebo #4](https://github.com/Living-Proof-Labs/livingproof-sim-gazebo/issues/4))
   is unfinished.
@@ -271,13 +271,13 @@ have since changed as described above.
 | Change | Tracked work | Result |
 | --- | --- | --- |
 | Define a generic robot manifest | [robot-capability-specs #27](https://github.com/Living-Proof-Labs/robot-capability-specs/issues/27) (done) | Robots publish what they provide: configurations, adapters, assets, feature flags, and simulator compatibility |
-| Own one verification lock | [capability-verifier #20](https://github.com/Living-Proof-Labs/capability-verifier/issues/20) | The verifier resolves manifests and fans trials out and results back in |
+| Own one verification lock | `capability-verifier` #20 | The verifier resolves manifests and fans trials out and results back in |
 | Publish the evaluator contract and the deterministic scenario evaluator | [livingproof-evaluator v1.0.0](https://github.com/Living-Proof-Labs/livingproof-evaluator/blob/v1.0.0/schema/defs.schema.json) `schema/defs.schema.json` and [livingproof-evaluator-scenario v1.2.1](https://github.com/Living-Proof-Labs/livingproof-evaluator-scenario/blob/v1.2.1/src/livingproof_evaluator_scenario/result.py) `result.py` | Shared contract definitions, and per-trial results that read observation JSON and record observation, manifest, and graded-threshold digests. These packages are separate from verifier orchestration and from the authoritative assessment. The reporter stays render-only |
 | Finish vocabulary, recording, bindings, and human or agent evaluation | [livingproof-evaluator #1](https://github.com/Living-Proof-Labs/livingproof-evaluator/issues/1), after [robot-capability-specs #40](https://github.com/Living-Proof-Labs/robot-capability-specs/issues/40) | Retained sequence: corner hallway cleanup first, then the epic, including human and agent evaluators. Vocabulary, the binding format, MCAP recording and binding, and producer and robot bindings stay open. The Gazebo producer binding ([livingproof-sim-gazebo #5](https://github.com/Living-Proof-Labs/livingproof-sim-gazebo/issues/5)) stays in the backlog until that cleanup |
-| Render supplied assessments only | [livingproof-capability-report #30](https://github.com/Living-Proof-Labs/livingproof-capability-report/issues/30) (done, reporter v2.0.0) | Reporter grading and aggregation are removed; absent assessment data remains explicit |
+| Render supplied assessments only | `livingproof-capability-report` #30 (done, reporter v2.0.0) | Reporter grading and aggregation are removed; absent assessment data remains explicit |
 | Publish robot manifests and contract-test them | [G1 #4](https://github.com/Living-Proof-Labs/livingproof-unitree-g1/issues/4), [Go1 #4](https://github.com/Living-Proof-Labs/livingproof-unitree-go1/issues/4), [T1 #7](https://github.com/Living-Proof-Labs/livingproof-booster-t1/issues/7) | Robot-owned verification locks are retired |
 | Add a Gazebo lock variant | [livingproof-sim-gazebo #4](https://github.com/Living-Proof-Labs/livingproof-sim-gazebo/issues/4) | Another simulator can participate through the same lock and adapter contracts |
-| Create the dedicated consumer | [.github #11](https://github.com/Living-Proof-Labs/.github/issues/11) (open; [archived livingproof-verification](https://github.com/Living-Proof-Labs/livingproof-verification), repository archived 2026-11-24, published the [archived robot reports](https://docs.livingprooflabs.com/livingproof-verification/)) | One customer-like verification repository with its own definitions, locks and published reports |
+| Create the dedicated consumer | [.github #11](https://github.com/Living-Proof-Labs/.github/issues/11) (open; archived `livingproof-verification`, repository archived 2026-11-24, published the [archived robot reports](https://docs.livingprooflabs.com/livingproof-verification/)) | One customer-like verification repository with its own definitions, locks and published reports |
 | Render Mermaid in the documentation site | [living-proof-labs.github.io #18](https://github.com/Living-Proof-Labs/living-proof-labs.github.io/issues/18) (done) | The documentation site renders the diagrams above |
 
 Until the manifest migration lands, robot repositories still contain their

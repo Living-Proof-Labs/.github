@@ -1,15 +1,17 @@
 #!/usr/bin/env node
 // SPDX-License-Identifier: Apache-2.0
-// Verify that repositories listed in the organization directory are not archived
-// on GitHub and that every listed manual URL resolves (no 404 or other error).
+// Verify that repositories listed in the organization directory are active and
+// public, that Living-Proof-Labs GitHub links in published docs resolve to
+// public repositories, and that every listed manual URL resolves (no 4xx/5xx).
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { directoryRows } from './check-docs.mjs';
+import { directoryRows, embeddedTargets, links } from './check-docs.mjs';
 
 const OWNER = 'Living-Proof-Labs';
 const USER_AGENT = 'Living-Proof-Labs-docs-link-check';
+const ORG_REPO_LINK = /^https?:\/\/github\.com\/Living-Proof-Labs\/([A-Za-z0-9_.-]+?)(?:\.git)?(?:[/?#]|$)/i;
 
 function extractRepo(cell) {
   const match = (cell || '').match(/\]\(https:\/\/github\.com\/Living-Proof-Labs\/([^)]+)\)/);
@@ -57,11 +59,35 @@ export function collectDirectoryTargets(root) {
   return { repos: [...repos], manualUrls: [...manualUrls] };
 }
 
+// Every Living-Proof-Labs GitHub repository linked from pages declared in docs/site.json.
+export function collectPublishedPageRepos(root) {
+  const site = JSON.parse(readFileSync(path.join(root, 'docs/site.json'), 'utf8'));
+  const found = new Map();
+  for (const page of site.pages || []) {
+    const text = readFileSync(path.join(root, page.source), 'utf8');
+    for (const { line, target } of [...links(text), ...embeddedTargets(text)]) {
+      const match = ORG_REPO_LINK.exec(target);
+      if (!match) continue;
+      const repo = match[1];
+      const key = repo.toLowerCase();
+      const entry = found.get(key) || { repo, locations: [] };
+      entry.locations.push(`${page.source}:${line}`);
+      found.set(key, entry);
+    }
+  }
+  return [...found.values()];
+}
+
+function isNonPublic(data) {
+  return data.private === true || (typeof data.visibility === 'string' && data.visibility !== 'public');
+}
+
 export async function checkLiveManuals(root, options = {}) {
   const fetchImpl = options.fetchImpl || globalThis.fetch;
   const token = options.token ?? (process.env.GH_TOKEN || process.env.GITHUB_TOKEN || '');
   const apiBase = options.apiBase || 'https://api.github.com';
   const { repos, manualUrls } = collectDirectoryTargets(root);
+  const pageRepos = collectPublishedPageRepos(root);
   const errors = [];
 
   const apiHeaders = {
@@ -70,20 +96,45 @@ export async function checkLiveManuals(root, options = {}) {
     ...(token ? { Authorization: `Bearer ${token}` } : {}),
   };
 
-  for (const repo of repos) {
+  const lookupRepo = async (repo) => {
     const endpoint = `${apiBase}/repos/${OWNER}/${repo}`;
     try {
       const response = await attempt(fetchImpl, endpoint, { headers: apiHeaders });
       if (!response.ok) {
-        errors.push(`${OWNER}/${repo}: GitHub API returned HTTP ${response.status}`);
-        continue;
+        return { ok: false, error: `GitHub API returned HTTP ${response.status}` };
       }
       const data = await response.json();
-      if (data.archived === true) {
-        errors.push(`${OWNER}/${repo}: repository is archived`);
+      if (!data || typeof data !== 'object' || Array.isArray(data)) {
+        return { ok: false, error: 'GitHub API returned malformed JSON' };
       }
+      return { ok: true, data };
     } catch (error) {
-      errors.push(`${OWNER}/${repo}: GitHub API check failed (${error.message})`);
+      return { ok: false, error: `GitHub API check failed (${error.message})` };
+    }
+  };
+
+  const directoryRepos = new Set(repos.map((repo) => repo.toLowerCase()));
+  for (const repo of repos) {
+    const result = await lookupRepo(repo);
+    if (!result.ok) {
+      errors.push(`${OWNER}/${repo}: ${result.error}`);
+      continue;
+    }
+    if (result.data.archived === true) {
+      errors.push(`${OWNER}/${repo}: repository is archived`);
+    }
+    if (isNonPublic(result.data)) {
+      errors.push(`${OWNER}/${repo}: repository is not public`);
+    }
+  }
+
+  for (const { repo, locations } of pageRepos) {
+    if (directoryRepos.has(repo.toLowerCase())) continue;
+    const result = await lookupRepo(repo);
+    if (!result.ok) {
+      errors.push(`${OWNER}/${repo}: linked from ${locations[0]} (${result.error})`);
+    } else if (isNonPublic(result.data)) {
+      errors.push(`${OWNER}/${repo}: linked from ${locations[0]} (repository is not public)`);
     }
   }
 
@@ -109,7 +160,7 @@ export async function checkLiveManuals(root, options = {}) {
     }
   }
 
-  return { repos, manualUrls, errors };
+  return { repos, pageRepos: pageRepos.map((entry) => entry.repo), manualUrls, errors };
 }
 
 const MANUAL_HOST = /^https:\/\/docs\.livingprooflabs\.com\/([^/]+)\/$/;
@@ -246,11 +297,11 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     process.exit(2);
   }
   const root = roots[0] || path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-  const { repos, manualUrls, errors } = await checkLiveManuals(root);
+  const { repos, pageRepos, manualUrls, errors } = await checkLiveManuals(root);
   if (directoryOnly) {
     for (const error of errors) console.error(error);
     if (errors.length) process.exit(1);
-    console.log(`live directory check: ${repos.length} repositories active, ${manualUrls.length} manual URLs reachable`);
+    console.log(`live directory check: ${repos.length} repositories active and public, ${pageRepos.length} published-page repository links public, ${manualUrls.length} manual URLs reachable`);
     process.exit(0);
   }
   const releases = await checkLiveReleases(root);
@@ -258,5 +309,5 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   for (const note of releases.pending) console.log(`pending: ${note}`);
   for (const error of [...errors, ...releases.errors]) console.error(error);
   if (errors.length || releases.errors.length) process.exit(1);
-  console.log(`live manual check: ${repos.length} repositories active, ${manualUrls.length} manual URLs reachable, ${releases.checked.length} manuals show their latest release`);
+  console.log(`live manual check: ${repos.length} repositories active and public, ${pageRepos.length} published-page repository links public, ${manualUrls.length} manual URLs reachable, ${releases.checked.length} manuals show their latest release`);
 }
