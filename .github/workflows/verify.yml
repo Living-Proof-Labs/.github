@@ -335,7 +335,7 @@ jobs:
             artifacts/browser-development-candidate/${{ matrix.arch }}.sha256
             artifacts/browser-development-candidate/${{ matrix.arch }}.json
             artifacts/browser-development-candidate/${{ matrix.arch }}.meta.json
-          retention-days: 7
+          retention-days: 1
           if-no-files-found: error
   verification-gate:
     name: Repository verification gate
