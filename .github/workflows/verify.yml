@@ -378,7 +378,7 @@ jobs:
     if: ${{ !cancelled() && needs.verification-gate.result == 'success' && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
     permissions:
       contents: write
-    uses: Living-Proof-Labs/release-action/.github/workflows/semantic-release.yml@v1.5.22
+    uses: Living-Proof-Labs/release-action/.github/workflows/semantic-release.yml@v1.5.23
     with:
       draft-release: ${{ needs.verification-gate.outputs.image-changed == 'true' }}
   publish-browser-development:
@@ -491,7 +491,7 @@ jobs:
           name: browser-development-image
           path: artifacts
       - name: Undraft repository release with verified image reference
-        uses: Living-Proof-Labs/release-action/.github/actions/publish-draft-release@v1.5.22
+        uses: Living-Proof-Labs/release-action/.github/actions/publish-draft-release@v1.5.23
         with:
           tag: ${{ needs.release.outputs.git-tag }}
           assets: |
