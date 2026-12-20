@@ -11,7 +11,7 @@ import { directoryRows, embeddedTargets, links } from './check-docs.mjs';
 
 const OWNER = 'Living-Proof-Labs';
 const USER_AGENT = 'Living-Proof-Labs-docs-link-check';
-const ORG_REPO_LINK = /^https:\/\/github\.com\/Living-Proof-Labs\/([A-Za-z0-9_.-]+)(?:[/?#]|$)/;
+const ORG_REPO_LINK = /^https?:\/\/github\.com\/Living-Proof-Labs\/([A-Za-z0-9_.-]+?)(?:\.git)?(?:[/?#]|$)/i;
 
 function extractRepo(cell) {
   const match = (cell || '').match(/\]\(https:\/\/github\.com\/Living-Proof-Labs\/([^)]+)\)/);
@@ -69,12 +69,13 @@ export function collectPublishedPageRepos(root) {
       const match = ORG_REPO_LINK.exec(target);
       if (!match) continue;
       const repo = match[1];
-      const locations = found.get(repo) || [];
-      locations.push(`${page.source}:${line}`);
-      found.set(repo, locations);
+      const key = repo.toLowerCase();
+      const entry = found.get(key) || { repo, locations: [] };
+      entry.locations.push(`${page.source}:${line}`);
+      found.set(key, entry);
     }
   }
-  return [...found.entries()].map(([repo, locations]) => ({ repo, locations }));
+  return [...found.values()];
 }
 
 function isNonPublic(data) {
@@ -95,26 +96,24 @@ export async function checkLiveManuals(root, options = {}) {
     ...(token ? { Authorization: `Bearer ${token}` } : {}),
   };
 
-  const repoCache = new Map();
   const lookupRepo = async (repo) => {
-    if (repoCache.has(repo)) return repoCache.get(repo);
     const endpoint = `${apiBase}/repos/${OWNER}/${repo}`;
-    let result;
     try {
       const response = await attempt(fetchImpl, endpoint, { headers: apiHeaders });
       if (!response.ok) {
-        result = { ok: false, error: `GitHub API returned HTTP ${response.status}` };
-      } else {
-        result = { ok: true, data: await response.json() };
+        return { ok: false, error: `GitHub API returned HTTP ${response.status}` };
       }
+      const data = await response.json();
+      if (!data || typeof data !== 'object' || Array.isArray(data)) {
+        return { ok: false, error: 'GitHub API returned malformed JSON' };
+      }
+      return { ok: true, data };
     } catch (error) {
-      result = { ok: false, error: `GitHub API check failed (${error.message})` };
+      return { ok: false, error: `GitHub API check failed (${error.message})` };
     }
-    repoCache.set(repo, result);
-    return result;
   };
 
-  const directoryRepos = new Set(repos);
+  const directoryRepos = new Set(repos.map((repo) => repo.toLowerCase()));
   for (const repo of repos) {
     const result = await lookupRepo(repo);
     if (!result.ok) {
@@ -130,7 +129,7 @@ export async function checkLiveManuals(root, options = {}) {
   }
 
   for (const { repo, locations } of pageRepos) {
-    if (directoryRepos.has(repo)) continue;
+    if (directoryRepos.has(repo.toLowerCase())) continue;
     const result = await lookupRepo(repo);
     if (!result.ok) {
       errors.push(`${OWNER}/${repo}: linked from ${locations[0]} (${result.error})`);
@@ -298,11 +297,11 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     process.exit(2);
   }
   const root = roots[0] || path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-  const { repos, manualUrls, errors } = await checkLiveManuals(root);
+  const { repos, pageRepos, manualUrls, errors } = await checkLiveManuals(root);
   if (directoryOnly) {
     for (const error of errors) console.error(error);
     if (errors.length) process.exit(1);
-    console.log(`live directory check: ${repos.length} repositories active, ${manualUrls.length} manual URLs reachable`);
+    console.log(`live directory check: ${repos.length} repositories active and public, ${pageRepos.length} published-page repository links public, ${manualUrls.length} manual URLs reachable`);
     process.exit(0);
   }
   const releases = await checkLiveReleases(root);
@@ -310,5 +309,5 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   for (const note of releases.pending) console.log(`pending: ${note}`);
   for (const error of [...errors, ...releases.errors]) console.error(error);
   if (errors.length || releases.errors.length) process.exit(1);
-  console.log(`live manual check: ${repos.length} repositories active, ${manualUrls.length} manual URLs reachable, ${releases.checked.length} manuals show their latest release`);
+  console.log(`live manual check: ${repos.length} repositories active and public, ${pageRepos.length} published-page repository links public, ${manualUrls.length} manual URLs reachable, ${releases.checked.length} manuals show their latest release`);
 }

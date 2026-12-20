@@ -449,7 +449,7 @@ test('the scenario manual is no longer a known gap, so a version mismatch there 
   assert.deepEqual(result.known, []);
 });
 
-test('collectPublishedPageRepos finds no retired private repo links in current site.json pages', () => {
+test('collectPublishedPageRepos finds no retired or private repo links in current site.json pages', () => {
   const pageRepos = collectPublishedPageRepos(ROOT).map((entry) => entry.repo);
   for (const privateRepo of [
     'capability-verifier',
@@ -457,20 +457,28 @@ test('collectPublishedPageRepos finds no retired private repo links in current s
     'verification-reports-action',
     'livingproof-verification',
     'unitree-foxglove-sdk',
+    'example-fauna-sprout',
   ]) {
     assert.ok(!pageRepos.includes(privateRepo), `unexpected link to ${privateRepo}`);
   }
 });
 
-test('fails when a published page links to a private or unreachable repository', async () => {
+test('fails when a published page links to a private, internal, unreachable, or malformed repository', async () => {
   const dir = copyDocs();
   const visionPath = path.join(dir, 'docs/vision.md');
   writeFileSync(
     visionPath,
     readFileSync(visionPath, 'utf8')
-      + '\n[private-ref](https://github.com/Living-Proof-Labs/capability-verifier/releases/tag/v1.16.3)\n'
+      + '\n[private-ref](https://github.com/Living-Proof-Labs/capability-verifier/releases/tag/v1.16.3?foo=1#bar)\n'
       + '[missing-ref](https://github.com/Living-Proof-Labs/nonexistent-repo/issues/1)\n'
-      + '[internal-ref](https://github.com/Living-Proof-Labs/internal-repo)\n',
+      + '[internal-ref](http://github.com/living-proof-labs/internal-repo.git)\n'
+      + '<a href="https://github.com/Living-Proof-Labs/html-private-repo">private</a>\n',
+  );
+  const contributePath = path.join(dir, 'docs/contribute.md');
+  writeFileSync(
+    contributePath,
+    readFileSync(contributePath, 'utf8')
+      + '\n[malformed-ref](https://github.com/Living-Proof-Labs/malformed-repo)\n',
   );
   const calls = new Map();
   const fetchImpl = async (url) => {
@@ -478,7 +486,7 @@ test('fails when a published page links to a private or unreachable repository',
     if (repoMatch) {
       const repo = repoMatch[1];
       calls.set(repo, (calls.get(repo) || 0) + 1);
-      if (repo === 'capability-verifier') {
+      if (repo === 'capability-verifier' || repo === 'html-private-repo') {
         return { ok: true, status: 200, json: async () => ({ name: repo, archived: true, private: true, visibility: 'private' }) };
       }
       if (repo === 'nonexistent-repo') {
@@ -487,15 +495,23 @@ test('fails when a published page links to a private or unreachable repository',
       if (repo === 'internal-repo') {
         return { ok: true, status: 200, json: async () => ({ name: repo, archived: false, private: false, visibility: 'internal' }) };
       }
+      if (repo === 'malformed-repo') {
+        return { ok: true, status: 200, json: async () => null };
+      }
       return { ok: true, status: 200, json: async () => ({ name: repo, archived: false, private: false, visibility: 'public' }) };
     }
     return { ok: true, status: 200 };
   };
   const result = await checkLiveManuals(dir, { fetchImpl, token: '' });
+  assert.ok(result.pageRepos.includes('capability-verifier'));
+  assert.ok(result.pageRepos.includes('html-private-repo'));
+  assert.ok(result.pageRepos.includes('malformed-repo'));
   assert.ok(result.errors.some((e) => e.includes('Living-Proof-Labs/capability-verifier: linked from docs/vision.md:') && e.includes('not public')));
   assert.ok(result.errors.some((e) => e.includes('Living-Proof-Labs/nonexistent-repo: linked from docs/vision.md:') && e.includes('HTTP 404')));
   assert.ok(result.errors.some((e) => e.includes('Living-Proof-Labs/internal-repo: linked from docs/vision.md:') && e.includes('not public')));
-  assert.equal(calls.get('livingproof-common'), 1, 'directory and page references share one API lookup');
+  assert.ok(result.errors.some((e) => e.includes('Living-Proof-Labs/html-private-repo: linked from docs/vision.md:') && e.includes('not public')));
+  assert.ok(result.errors.some((e) => e.includes('Living-Proof-Labs/malformed-repo: linked from docs/contribute.md:') && e.includes('malformed JSON')));
+  assert.equal(calls.get('livingproof-common'), 1, 'directory entry is skipped in the published-page loop');
 });
 
 test('allows a published page link to a public archived repository outside the directory, while failing private directory entries', async () => {

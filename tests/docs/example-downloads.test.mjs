@@ -10,12 +10,12 @@ const quickstart = read('quickstart');
 test('vision keeps the five historical teaching cases without dead private-repo download links', () => {
   assert.doesNotMatch(
     vision + quickstart,
-    /https:\/\/github\.com\/Living-Proof-Labs\/(?:capability-verifier|livingproof-capability-report|verification-reports-action|livingproof-verification|unitree-foxglove-sdk)(?:[/?#)\s]|$)/,
+    /https?:\/\/github\.com\/Living-Proof-Labs\/(?:capability-verifier|livingproof-capability-report|verification-reports-action|livingproof-verification|unitree-foxglove-sdk|example-fauna-sprout)(?:[/?#)"'>\s]|$)/i,
   );
   for (const heading of ['Baseline pass', 'Stricter requirement', 'Required behavior fails', 'Missing measurement', 'Compatibility comparison']) {
     assert.ok(vision.includes(`**${heading}**`), `missing teaching case ${heading}`);
   }
-  assert.match(vision, /no longer publicly downloadable\nbecause that repository is now private/);
+  assert.match(vision, /no longer publicly downloadable\s+because that repository is now private/);
   assert.ok(vision.includes('https://docs.livingprooflabs.com/livingproof-reporter/examples/pass/'));
   assert.doesNotMatch(vision + quickstart, /capability-verifier[^\s)]*v1\.3\.0/);
 });
