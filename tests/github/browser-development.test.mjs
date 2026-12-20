@@ -539,6 +539,16 @@ test('verify.yml builds multi-arch candidates offline, verifies GHCR anonymously
   assert.equal(read('.dockerignore'), '*\n');
 });
 
+test('verify.yml expires full browser-development candidate archives after one day', () => {
+  const verify = read('.github/workflows/verify.yml');
+  const job = verify.match(/\n  browser-development:\n([\s\S]*?)(?=\n  [a-z0-9-]+:\n)/)?.[1] ?? '';
+  const upload = job.split(/\n      - /).find(
+    step => step.startsWith('uses: actions/upload-artifact@') && step.includes('.tar.gz'),
+  );
+  assert.ok(upload, 'expected the full image upload');
+  assert.match(upload, /^          retention-days: 1$/m);
+});
+
 test('verify.yml docs-preview runs offline in published browser-development without docker build', () => {
   const verify = read('.github/workflows/verify.yml');
   const devcontainer = JSON.parse(read('.devcontainer/devcontainer.json'));
