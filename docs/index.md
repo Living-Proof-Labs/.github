@@ -235,8 +235,8 @@ and open its report. Then find the project for your part of the work.
 - **Documentation site publisher** — Builds and deploys docs.livingprooflabs.com. [Maintainer guide](https://github.com/Living-Proof-Labs/living-proof-labs.github.io/blob/main/README.md) · [GitHub](https://github.com/Living-Proof-Labs/living-proof-labs.github.io)
 - **Website** — The Living Proof Labs website. [Website](https://livingprooflabs.com/) · [GitHub](https://github.com/Living-Proof-Labs/website)
 
-Archived reference: [unitree-foxglove-sdk](https://github.com/Living-Proof-Labs/unitree-foxglove-sdk),
-a robot visualization example, remains available for historical reference.
+Archived reference: `unitree-foxglove-sdk`, a robot visualization example, is
+archived and private (no longer publicly accessible).
 
 Each manual is published independently. Its source can be newer than its package
 release; check Version and source before installation.

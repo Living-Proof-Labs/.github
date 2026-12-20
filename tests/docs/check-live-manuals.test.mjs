@@ -6,7 +6,14 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { checkLiveManuals, checkLiveReleases, collectDirectoryTargets, KNOWN_GAPS, manualTargets } from '../../tools/docs/check-live-manuals.mjs';
+import {
+  checkLiveManuals,
+  checkLiveReleases,
+  collectDirectoryTargets,
+  collectPublishedPageRepos,
+  KNOWN_GAPS,
+  manualTargets,
+} from '../../tools/docs/check-live-manuals.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
@@ -440,4 +447,78 @@ test('the scenario manual is no longer a known gap, so a version mismatch there 
   const result = await releaseCheck(releaseWorld({ builds: { [repo]: { source_commit: sha(999), package_version: '1.2.3.dev2' } } }));
   assert.ok(result.errors.some((e) => e.startsWith(`Living-Proof-Labs/${repo}: `)), result.errors.join('\n'));
   assert.deepEqual(result.known, []);
+});
+
+test('collectPublishedPageRepos finds no retired private repo links in current site.json pages', () => {
+  const pageRepos = collectPublishedPageRepos(ROOT).map((entry) => entry.repo);
+  for (const privateRepo of [
+    'capability-verifier',
+    'livingproof-capability-report',
+    'verification-reports-action',
+    'livingproof-verification',
+    'unitree-foxglove-sdk',
+  ]) {
+    assert.ok(!pageRepos.includes(privateRepo), `unexpected link to ${privateRepo}`);
+  }
+});
+
+test('fails when a published page links to a private or unreachable repository', async () => {
+  const dir = copyDocs();
+  const visionPath = path.join(dir, 'docs/vision.md');
+  writeFileSync(
+    visionPath,
+    readFileSync(visionPath, 'utf8')
+      + '\n[private-ref](https://github.com/Living-Proof-Labs/capability-verifier/releases/tag/v1.16.3)\n'
+      + '[missing-ref](https://github.com/Living-Proof-Labs/nonexistent-repo/issues/1)\n'
+      + '[internal-ref](https://github.com/Living-Proof-Labs/internal-repo)\n',
+  );
+  const calls = new Map();
+  const fetchImpl = async (url) => {
+    const repoMatch = url.match(/\/repos\/Living-Proof-Labs\/([^/]+)$/);
+    if (repoMatch) {
+      const repo = repoMatch[1];
+      calls.set(repo, (calls.get(repo) || 0) + 1);
+      if (repo === 'capability-verifier') {
+        return { ok: true, status: 200, json: async () => ({ name: repo, archived: true, private: true, visibility: 'private' }) };
+      }
+      if (repo === 'nonexistent-repo') {
+        return { ok: false, status: 404 };
+      }
+      if (repo === 'internal-repo') {
+        return { ok: true, status: 200, json: async () => ({ name: repo, archived: false, private: false, visibility: 'internal' }) };
+      }
+      return { ok: true, status: 200, json: async () => ({ name: repo, archived: false, private: false, visibility: 'public' }) };
+    }
+    return { ok: true, status: 200 };
+  };
+  const result = await checkLiveManuals(dir, { fetchImpl, token: '' });
+  assert.ok(result.errors.some((e) => e.includes('Living-Proof-Labs/capability-verifier: linked from docs/vision.md:') && e.includes('not public')));
+  assert.ok(result.errors.some((e) => e.includes('Living-Proof-Labs/nonexistent-repo: linked from docs/vision.md:') && e.includes('HTTP 404')));
+  assert.ok(result.errors.some((e) => e.includes('Living-Proof-Labs/internal-repo: linked from docs/vision.md:') && e.includes('not public')));
+  assert.equal(calls.get('livingproof-common'), 1, 'directory and page references share one API lookup');
+});
+
+test('allows a published page link to a public archived repository outside the directory, while failing private directory entries', async () => {
+  const dir = copyDocs();
+  const visionPath = path.join(dir, 'docs/vision.md');
+  writeFileSync(
+    visionPath,
+    readFileSync(visionPath, 'utf8') + '\n[public-archive](https://github.com/Living-Proof-Labs/public-archive)\n',
+  );
+  const fetchImpl = async (url) => {
+    const repoMatch = url.match(/\/repos\/Living-Proof-Labs\/([^/]+)$/);
+    if (repoMatch) {
+      const repo = repoMatch[1];
+      if (repo === 'public-archive') {
+        return { ok: true, status: 200, json: async () => ({ name: repo, archived: true, private: false, visibility: 'public' }) };
+      }
+      if (repo === 'livingproof-common') {
+        return { ok: true, status: 200, json: async () => ({ name: repo, archived: false, private: true, visibility: 'private' }) };
+      }
+      return { ok: true, status: 200, json: async () => ({ name: repo, archived: false, private: false, visibility: 'public' }) };
+    }
+    return { ok: true, status: 200 };
+  };
+  const result = await checkLiveManuals(dir, { fetchImpl, token: '' });
+  assert.deepEqual(result.errors, ['Living-Proof-Labs/livingproof-common: repository is not public']);
 });

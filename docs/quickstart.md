@@ -34,7 +34,7 @@ changing the workflow.
 ## Next steps
 
 - See how the same observation can
-  [meet one requirement and fail another](vision.md#see-it-today). Those
-  historical bundles are separate from the report your workflow produces.
+  [meet one requirement and fail another](vision.md#see-it-today). That
+  conceptual example is separate from the report your workflow produces.
 - Read [what a grade does, and does not, mean](vision.md#evaluation-is-not-diagnosis).
 - Choose a [project manual](index.md#project-directory) for your part of the work.
