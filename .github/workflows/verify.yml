@@ -101,6 +101,31 @@ jobs:
           path: publisher/artifacts/
           retention-days: 14
           if-no-files-found: error
+      - name: Pack pull request preview site
+        if: success() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        run: tar --directory publisher/artifacts/site --create --file "${RUNNER_TEMP}/pr-preview.tar" .
+      - name: Upload pull request preview site
+        if: success() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: pr-preview-site
+          path: ${{ runner.temp }}/pr-preview.tar
+          retention-days: 14
+          if-no-files-found: error
+      - name: Summarize live pull request preview URL
+        if: success() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          {
+            echo "### Organization docs live preview"
+            echo ""
+            echo "Once \`Verify group directory\` completes successfully, the live preview for pull request #${PR_NUMBER} is published at:"
+            echo "- Preview: https://docs.livingprooflabs.com/.github/pr/${PR_NUMBER}/"
+            echo "- Active previews index: https://docs.livingprooflabs.com/.github/pr/"
+            echo ""
+            echo "The preview is removed automatically when pull request #${PR_NUMBER} is closed or merged."
+          } >> "$GITHUB_STEP_SUMMARY"
   repository-settings:
     name: Repository settings report
     if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
