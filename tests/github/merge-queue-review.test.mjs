@@ -189,6 +189,8 @@ describe('Merge-queue review contracts', () => {
       'apply-repository-settings.yml',
       'bootstrap-agent-apps.yml',
       'collect-classic-protections.yml',
+      'docs-preview-cleanup.yml',
+      'docs-previews.yml',
       'keel-comment-pilot.yml',
       'reconcile-pypi.yml',
       'verify.yml',
@@ -197,6 +199,12 @@ describe('Merge-queue review contracts', () => {
       if (name === 'verify.yml') continue;
       const text = readFileSync(path.join(workflowDir, name), 'utf8');
       assert.doesNotMatch(text, /merge_group:/, name);
+      if (name === 'docs-preview-cleanup.yml') {
+        assert.match(text, /pull_request:\n\s+types: \[closed\]/, name);
+        assert.match(text, /^permissions:\n  contents: read$/m, name);
+        assert.doesNotMatch(text, /pull_request_target:|environment:|secrets\.|secrets:|id-token:|uses:|actions\/checkout|:\s*write/, name);
+        continue;
+      }
       assert.doesNotMatch(text, /pull_request:/, name);
     }
     const apply = readFileSync(path.join(workflowDir, 'apply-repository-settings.yml'), 'utf8');
