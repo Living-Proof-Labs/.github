@@ -42,11 +42,12 @@ jobs:
     name: Organization docs preview (publisher build and checks)
     runs-on: ubuntu-24.04
     env:
-      # Publisher revision whose build, link, redirect, navigation, search and
-      # browser checks this content must pass. Move it when the publisher changes.
+      # Keep the publisher's locked Playwright version aligned with the
+      # Chromium bundled in BROWSER_DEVELOPMENT_IMAGE for the offline check.
       PUBLISHER_REPOSITORY: Living-Proof-Labs/living-proof-labs.github.io
-      PUBLISHER_COMMIT: 7d4190629b28fea1f8a0f06908ad7fd23e6a4d3b
-      BROWSER_DEVELOPMENT_IMAGE: ghcr.io/living-proof-labs/browser-development:1.0.0@sha256:aa708cf799bdf204b32305d888f8880992f13428ea51bdca03fa06126070ccb4
+      # Publisher release: v2.8.5
+      PUBLISHER_COMMIT: b17346ca1055b7dd56fbb9ec159c84b433b6411c
+      BROWSER_DEVELOPMENT_IMAGE: ghcr.io/living-proof-labs/browser-development:1.0.3@sha256:0eac858b6dc0cfeb6217e2337e079aa5dfd0d0e285c55e566a3c46cf87acecbc
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -403,7 +404,7 @@ jobs:
     if: ${{ !cancelled() && needs.verification-gate.result == 'success' && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
     permissions:
       contents: write
-    uses: Living-Proof-Labs/release-action/.github/workflows/semantic-release.yml@v1.5.23
+    uses: Living-Proof-Labs/release-action/.github/workflows/semantic-release.yml@v1.5.24
     with:
       draft-release: ${{ needs.verification-gate.outputs.image-changed == 'true' }}
   publish-browser-development:
@@ -516,7 +517,7 @@ jobs:
           name: browser-development-image
           path: artifacts
       - name: Undraft repository release with verified image reference
-        uses: Living-Proof-Labs/release-action/.github/actions/publish-draft-release@v1.5.23
+        uses: Living-Proof-Labs/release-action/.github/actions/publish-draft-release@v1.5.24
         with:
           tag: ${{ needs.release.outputs.git-tag }}
           assets: |
