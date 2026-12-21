@@ -13,7 +13,7 @@ import {
   resolveNextVersion,
   selectNextVersion,
 } from '../../tools/browser-development/version.mjs';
-import { WATCHED_PATHS, detectImageChanged } from '../../tools/browser-development/image-changed.mjs';
+import { WATCHED_PATHS, detectImageChanged, selectPublishedImageTag } from '../../tools/browser-development/image-changed.mjs';
 import { buildImageRecord } from '../../tools/browser-development/record-index.mjs';
 
 const root = new URL('../../', import.meta.url);
@@ -25,7 +25,8 @@ test('Dockerfile uses pinned MCR Playwright noble base, pinned uv, checksummed T
   const fromLines = [...dockerfile.matchAll(/^FROM\s+(\S+)(?:\s+AS\s+(\S+))?/gm)].map(m => m[1]);
   assert.equal(fromLines.length, 2);
   assert.match(fromLines[0], /^ghcr\.io\/astral-sh\/uv:\d+\.\d+\.\d+@sha256:[0-9a-f]{64}$/);
-  assert.match(fromLines[1], /^mcr\.microsoft\.com\/playwright\/python:v\d+\.\d+\.\d+-noble@sha256:[0-9a-f]{64}$/);
+  const playwrightBase = fromLines[1].match(/^mcr\.microsoft\.com\/playwright\/python:v(\d+\.\d+\.\d+)-noble@sha256:[0-9a-f]{64}$/);
+  assert.ok(playwrightBase, 'Playwright base must use a Noble release tag and SHA-256 digest');
   assert.match(dockerfile, /^ARG TASK_VERSION=\d+\.\d+\.\d+$/m);
   assert.match(dockerfile, /^ARG NODE_VERSION=24\.\d+\.\d+$/m);
   assert.match(dockerfile, /task_checksums\.txt/);
@@ -33,7 +34,7 @@ test('Dockerfile uses pinned MCR Playwright noble base, pinned uv, checksummed T
   assert.match(dockerfile, /sha256sum -c -/);
   assert.match(dockerfile, /chmod -R a\+rX \/usr\/local\/bin \/usr\/local\/lib\/node_modules/);
   assert.doesNotMatch(dockerfile, /\blivingproof\b/i);
-  assert.equal(readPlaywrightVersionFromDockerfile(dockerfile), '1.66.0');
+  assert.equal(readPlaywrightVersionFromDockerfile(dockerfile), playwrightBase[1]);
 });
 
 test('Renovate customManagers match TASK_VERSION and NODE_VERSION in Dockerfile and browser-development in verify.yml', () => {
@@ -50,7 +51,16 @@ test('Renovate customManagers match TASK_VERSION and NODE_VERSION in Dockerfile 
   assert.equal(taskManager.extractVersionTemplate, '^v(?<version>.*)$');
   assert.match('Dockerfile', new RegExp(taskManager.managerFilePatterns[0].slice(1, -1)));
   const taskMatch = dockerfile.match(new RegExp(taskManager.matchStrings[0], 'm'));
-  assert.equal(taskMatch?.groups?.currentValue, '3.54.0');
+  assert.match(taskMatch?.groups?.currentValue ?? '', /^\d+\.\d+\.\d+$/);
+  assert.ok(taskManager.managerFilePatterns.some(pattern =>
+    new RegExp(pattern.slice(1, -1)).test('.github/workflows/verify.yml')));
+  const setupTaskSteps = [...verify.matchAll(/^\s*- uses: go-task\/setup-task@/gm)];
+  assert.ok(setupTaskSteps.length > 0);
+  const workflowTaskPins = [...verify.matchAll(new RegExp(taskManager.matchStrings[1], 'g'))];
+  assert.equal(workflowTaskPins.length, setupTaskSteps.length, 'Renovate must track each Verify Task setup');
+  for (const { groups } of workflowTaskPins) {
+    assert.equal(groups.currentValue, taskMatch.groups.currentValue, 'Verify and Dockerfile must pin the same Task release');
+  }
 
   const nodeManager = renovate.customManagers.find(m => m.depNameTemplate === 'node');
   assert.equal(nodeManager.datasourceTemplate, 'node-version');
@@ -88,6 +98,10 @@ test('browser-development shell scripts pass bash syntax checks', () => {
 
 test('version.mjs compares SemVer numerically and bumps minor vs patch based on Playwright version', async () => {
   assert.ok(compareSemVer('1.10.0', '1.9.0') > 0);
+  assert.equal(
+    readPlaywrightVersionFromDockerfile(`FROM mcr.microsoft.com/playwright/python:v2.3.4-noble@sha256:${'a'.repeat(64)} AS browser-development\n`),
+    '2.3.4',
+  );
   assert.throws(() => readPlaywrightVersionFromDockerfile('FROM ubuntu:24.04\n'), /mcr\.microsoft\.com\/playwright\/python/);
 
   const initial = await selectNextVersion({
@@ -405,10 +419,25 @@ esac
   assert.equal(apiFail.pushed, false, 'non-404 release API failure must fail before docker push');
 });
 
+test('selects the newest published stable release with a complete browser image receipt', () => {
+  const release = (tag_name, override = {}) => ({
+    tag_name, draft: false, prerelease: false, published_at: '2026-12-21T00:00:00Z',
+    assets: ['browser-development-image.json', 'SHA256SUMS'].map(name => ({ name, state: 'uploaded' })),
+    ...override,
+  });
+  assert.equal(selectPublishedImageTag([
+    [release('v1.11.5', { assets: [] }), release('v1.11.4', { draft: true }), release('v1.11.3', { prerelease: true })],
+    [release('v1.11.2', { published_at: null }), release('v1.11.1', { assets: [{ name: 'browser-development-image.json', state: 'uploaded' }] }),
+      release('v1.9.9'), release('v1.10.0'), release('v1.11.0-rc.1')],
+  ]), 'v1.10.0');
+  assert.equal(selectPublishedImageTag([[]]), '');
+  assert.throws(() => selectPublishedImageTag([{}]), /Expected arrays/);
+});
+
 test('image-changed.mjs detects Dockerfile and tool changes accurately across git events', () => {
-  assert.equal(detectImageChanged({ eventName: 'schedule', beforeSha: 'a'.repeat(40) }), false);
-  assert.equal(detectImageChanged({ eventName: 'workflow_dispatch', beforeSha: 'a'.repeat(40) }), false);
-  assert.equal(detectImageChanged({ eventName: 'push', beforeSha: '0'.repeat(40) }), true);
+  assert.equal(detectImageChanged({ eventName: 'schedule' }), false);
+  assert.equal(detectImageChanged({ eventName: 'workflow_dispatch' }), false);
+  assert.equal(detectImageChanged({ eventName: 'push' }), true);
   assert.throws(() => detectImageChanged({ eventName: 'issue_comment' }), /Unsupported event/);
 
   const dir = mkdtempSync(join(tmpdir(), 'bd-img-chg-'));
@@ -439,14 +468,23 @@ test('image-changed.mjs detects Dockerfile and tool changes accurately across gi
     git(['add', 'tools/browser-development/smoke-test.sh']);
     git(['commit', '-m', 'tool']);
     const c4 = git(['rev-parse', 'HEAD']);
+    git(['tag', 'v1.0.0', c1]);
+    writeFileSync(join(dir, 'README.md'), 'another docs change\n');
+    git(['add', 'README.md']);
+    git(['commit', '-m', 'docs after image change']);
+    const c5 = git(['rev-parse', 'HEAD']);
 
     const runGit = args => execFileSync('git', ['-C', dir, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
     assert.deepEqual(WATCHED_PATHS, ['Dockerfile', 'tools/browser-development']);
     assert.equal(detectImageChanged({ eventName: 'pull_request', prBase: c1, prHead: c2, git: runGit }), false);
     assert.equal(detectImageChanged({ eventName: 'merge_group', mergeBase: c1, headSha: c2, git: runGit }), false);
-    assert.equal(detectImageChanged({ eventName: 'push', beforeSha: c1, headSha: c2, git: runGit }), false);
+    assert.equal(detectImageChanged({ eventName: 'push', publishedImageTag: 'v1.0.0', headSha: c2, git: runGit }), false);
     assert.equal(detectImageChanged({ eventName: 'pull_request', prBase: c2, prHead: c3, git: runGit }), true);
-    assert.equal(detectImageChanged({ eventName: 'push', beforeSha: c3, headSha: c4, git: runGit }), true);
+    assert.equal(detectImageChanged({ eventName: 'pull_request', prBase: c4, prHead: c5, git: runGit }), false);
+    assert.equal(detectImageChanged({ eventName: 'push', publishedImageTag: 'v1.0.0', headSha: c5, git: runGit }), true);
+    git(['tag', 'v1.1.0', c4]);
+    assert.equal(detectImageChanged({ eventName: 'push', publishedImageTag: 'v1.1.0', headSha: c5, git: runGit }), false);
+    assert.throws(() => detectImageChanged({ eventName: 'push', publishedImageTag: 'v9.9.9', headSha: c5, git: runGit }), /tag is unavailable/);
     assert.equal(detectImageChanged({ eventName: 'pull_request', prBase: 'b'.repeat(40), prHead: c4, git: runGit }), true);
   } finally {
     rmSync(dir, { recursive: true, force: true });

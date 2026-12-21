@@ -22,7 +22,7 @@ jobs:
           node-version: '24.24.0'
       - uses: go-task/setup-task@a00fbb05ce67b35648be3c78cbc9fd85354c757e # v2.2.0
         with:
-          version: '3.54.0'
+          version: '3.55.0'
       - run: task setup
       - run: task verify
       # PRs, merge queues, and main pushes validate directory links; full manual
@@ -101,6 +101,31 @@ jobs:
           path: publisher/artifacts/
           retention-days: 14
           if-no-files-found: error
+      - name: Pack pull request preview site
+        if: success() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        run: tar --directory publisher/artifacts/site --create --file "${RUNNER_TEMP}/pr-preview.tar" .
+      - name: Upload pull request preview site
+        if: success() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: pr-preview-site
+          path: ${{ runner.temp }}/pr-preview.tar
+          retention-days: 14
+          if-no-files-found: error
+      - name: Summarize live pull request preview URL
+        if: success() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          {
+            echo "### Organization docs live preview"
+            echo ""
+            echo "Once \`Verify group directory\` completes successfully, the live preview for pull request #${PR_NUMBER} is published at:"
+            echo "- Preview: https://docs.livingprooflabs.com/.github/pr/${PR_NUMBER}/"
+            echo "- Active previews index: https://docs.livingprooflabs.com/.github/pr/"
+            echo ""
+            echo "The preview is removed automatically when pull request #${PR_NUMBER} is closed or merged."
+          } >> "$GITHUB_STEP_SUMMARY"
   repository-settings:
     name: Repository settings report
     if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
@@ -118,7 +143,7 @@ jobs:
           node-version: '24.24.0'
       - uses: go-task/setup-task@a00fbb05ce67b35648be3c78cbc9fd85354c757e # v2.2.0
         with:
-          version: '3.54.0'
+          version: '3.55.0'
       - run: task setup
       # Reuse this required PR report as the read-only PyPI plan; no second discovery.
       # GH_TOKEN is this job's token. PyPI environment reads, including the
@@ -130,7 +155,7 @@ jobs:
           REQUIRE_PYPI_PREVIEW: 'true'
           PYPI_PREVIEW_BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
       - if: always()
-        uses: dorny/test-reporter@dc3a92680fcc15842eef52e8c4606ea7ce6bd3f3 # v2.1.1
+        uses: dorny/test-reporter@df6247429542221bc30d46a036ee47af1102c451 # v2.7.0
         with:
           name: Repository settings
           path: artifacts/repository-settings.xml
@@ -167,8 +192,8 @@ jobs:
           node-version: '24.24.0'
       - uses: go-task/setup-task@a00fbb05ce67b35648be3c78cbc9fd85354c757e # v2.2.0
         with:
-          version: '3.54.0'
-      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+          version: '3.55.0'
+      - uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         id: app-token
         with:
           client-id: ${{ vars.REPO_ADMIN_APP_CLIENT_ID }}
@@ -194,7 +219,7 @@ jobs:
           PYPI_RECEIPT: ${{ needs.pypi-reconcile.outputs.managed == 'true' && 'artifacts/pypi-reconciliation/pypi.json' || '' }}
           BEFORE_SHA: ${{ github.event.before }}
       - if: always()
-        uses: dorny/test-reporter@dc3a92680fcc15842eef52e8c4606ea7ce6bd3f3 # v2.1.1
+        uses: dorny/test-reporter@df6247429542221bc30d46a036ee47af1102c451 # v2.7.0
         with:
           name: Strict repository settings
           path: artifacts/repository-settings.xml
@@ -222,11 +247,11 @@ jobs:
           node-version: '24.24.0'
       - uses: go-task/setup-task@a00fbb05ce67b35648be3c78cbc9fd85354c757e # v2.2.0
         with:
-          version: '3.54.0'
+          version: '3.55.0'
       - run: task setup
       - run: task github:apps:bootstrap:test
       - if: always()
-        uses: dorny/test-reporter@dc3a92680fcc15842eef52e8c4606ea7ce6bd3f3 # v2.1.1
+        uses: dorny/test-reporter@df6247429542221bc30d46a036ee47af1102c451 # v2.7.0
         with:
           name: App bootstrap scenarios
           path: artifacts/app-bootstrap.xml
@@ -255,11 +280,11 @@ jobs:
           node-version: '24.24.0'
       - uses: go-task/setup-task@a00fbb05ce67b35648be3c78cbc9fd85354c757e # v2.2.0
         with:
-          version: '3.54.0'
+          version: '3.55.0'
       - run: task setup
       - run: task github:settings:scenarios
       - if: always()
-        uses: dorny/test-reporter@dc3a92680fcc15842eef52e8c4606ea7ce6bd3f3 # v2.1.1
+        uses: dorny/test-reporter@df6247429542221bc30d46a036ee47af1102c451 # v2.7.0
         with:
           name: Inventory reconciliation scenarios
           path: artifacts/settings-scenarios.xml
@@ -296,7 +321,7 @@ jobs:
           PR_BASE: ${{ github.event.pull_request.base.sha }}
           PR_HEAD: ${{ github.event.pull_request.head.sha }}
           MERGE_BASE: ${{ github.event.merge_group.base_sha }}
-          BEFORE_SHA: ${{ github.event.before }}
+          GH_TOKEN: ${{ github.event_name == 'push' && github.token || '' }}
           HEAD_SHA: ${{ github.sha }}
   browser-development:
     name: Build and smoke-test browser-development

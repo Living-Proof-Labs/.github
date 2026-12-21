@@ -1,0 +1,146 @@
+# SPDX-License-Identifier: Apache-2.0
+name: Organization docs PR previews
+
+on:
+  workflow_run:
+    workflows:
+      - Verify group directory
+      - Organization docs preview cleanup
+    types:
+      - completed
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  publish-previews:
+    name: Publish organization docs PR previews
+    if: >-
+      github.repository == 'Living-Proof-Labs/.github' &&
+      (
+        (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+        (
+          github.event_name == 'workflow_run' &&
+          github.event.workflow_run.event == 'pull_request' &&
+          github.event.workflow_run.conclusion != 'cancelled' &&
+          github.event.workflow_run.head_repository.full_name == github.repository &&
+          github.event.workflow_run.head_repository.id == github.event.repository.id
+        )
+      )
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+      pages: write
+      id-token: write
+    concurrency:
+      group: repository-manual-pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Prepare minimal Pages root redirecting to canonical organization docs
+        run: |
+          set -euo pipefail
+          root_dir="${RUNNER_TEMP}/pages-root"
+          rm -rf "${root_dir}"
+          mkdir -p "${root_dir}"
+          : > "${root_dir}/.nojekyll"
+          cat <<'EOF' > "${root_dir}/index.html"
+          <!doctype html>
+          <html lang="en">
+          <head>
+            <meta charset="utf-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1">
+            <title>Living Proof Labs organization docs previews</title>
+            <meta http-equiv="refresh" content="0; url=https://docs.livingprooflabs.com/">
+            <link rel="canonical" href="https://docs.livingprooflabs.com/">
+            <meta name="robots" content="noindex">
+          </head>
+          <body>
+            <p>Organization documentation is published at <a href="https://docs.livingprooflabs.com/">docs.livingprooflabs.com</a>.</p>
+            <p>Active pull request previews are listed at <a href="./pr/">./pr/</a>.</p>
+          </body>
+          </html>
+          EOF
+
+      - name: Assemble open PR previews over minimal Pages root
+        id: assemble
+        uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/publish-pr-previews@f3710c0b1019d1a9e13173498c9db6516bab820a # v2.8.1
+        with:
+          preview-workflow: verify.yml
+          main-dir: ${{ runner.temp }}/pages-root
+          output-dir: ${{ runner.temp }}/combined-site
+          artifact-name: github-pages-${{ github.run_attempt }}
+
+      - name: Deploy Pages
+        if: steps.assemble.outputs.published == 'true'
+        id: deployment
+        uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/deploy-pages@f3710c0b1019d1a9e13173498c9db6516bab820a # v2.8.1
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
+
+      - name: Verify live Pages root and summarize active PR previews
+        if: steps.assemble.outputs.published == 'true'
+        env:
+          PAGE_URL: ${{ steps.deployment.outputs.page_url }}
+          COMBINED_DIR: ${{ runner.temp }}/combined-site
+        run: |
+          set -euo pipefail
+          if [[ "${PAGE_URL}" != https://* ]]; then
+            echo "Expected https:// deployment page_url, got: ${PAGE_URL}" >&2
+            exit 1
+          fi
+          base_url="${PAGE_URL%/}/"
+          deadline=$(( $(date +%s) + 240 ))
+          check_url() {
+            local url="$1"
+            local expected="$2"
+            local attempt=0
+            local body=""
+            local err_file
+            err_file="$(mktemp)"
+            while true; do
+              attempt=$(( attempt + 1 ))
+              if body="$(curl -fsSL --max-time 10 "${url}" 2>"${err_file}")" && { [[ -z "${expected}" ]] || grep -iqF -- "${expected}" <<< "${body}"; }; then
+                rm -f "${err_file}"
+                echo "Verified ${url}"
+                return 0
+              fi
+              if (( $(date +%s) >= deadline )); then
+                echo "Timed out verifying ${url} after ${attempt} attempt(s): $(tr '\n' ' ' < "${err_file}")" >&2
+                rm -f "${err_file}"
+                return 1
+              fi
+              echo "Waiting for ${url} (attempt ${attempt}): $(tr '\n' ' ' < "${err_file}")"
+              sleep 5
+            done
+          }
+
+          check_url "${base_url}" "docs.livingprooflabs.com"
+          check_url "${base_url}pr/" "Pull Request Previews"
+
+          {
+            echo "### Published organization docs PR previews"
+            echo ""
+            echo "- Root redirect: ${base_url}"
+            echo "- Active previews index: ${base_url}pr/"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          found=0
+          if [[ -d "${COMBINED_DIR}/pr" ]]; then
+            while IFS= read -r entry; do
+              if [[ "${entry}" =~ ^[1-9][0-9]*$ ]]; then
+                preview_url="${base_url}pr/${entry}/"
+                check_url "${preview_url}" "<html"
+                echo "- Pull request #${entry}: ${preview_url}" >> "$GITHUB_STEP_SUMMARY"
+                found=1
+              fi
+            done < <(find "${COMBINED_DIR}/pr" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort -n)
+          fi
+          if [[ "${found}" -eq 0 ]]; then
+            echo "- No active pull request previews published." >> "$GITHUB_STEP_SUMMARY"
+          fi
