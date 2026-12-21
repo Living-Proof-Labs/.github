@@ -260,3 +260,5 @@ Contributors follow [guidelines v6.0.0](https://github.com/Living-Proof-Labs/col
 and this repository's [working agreement](../AGENTS.md). See
 [license](https://docs.livingprooflabs.com/license.html). No private security
 reporting route is documented here.
+
+<!-- Temporary smoke test for live docs PR previews (Refs #311); do not merge. -->
