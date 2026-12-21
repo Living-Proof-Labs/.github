@@ -114,8 +114,14 @@ recorded observations, so the simulator can change without rewriting them.
 </div>
 <div markdown>
 ### Robot
-Reference robot packages cover the Unitree G1, Unitree Go1 and Booster T1. A
-customer robot joins through a thin adapter that maps the robot interface to
+Reference robot packages cover the
+[Unitree G1](https://docs.livingprooflabs.com/livingproof-unitree-g1/scenarios/),
+[Unitree Go1](https://docs.livingprooflabs.com/livingproof-unitree-go1/scenarios/)
+and
+[Booster T1](https://docs.livingprooflabs.com/livingproof-booster-t1/scenarios/).
+Each name opens that robot's published scenario reports.
+
+A customer robot joins through a thin adapter that maps the robot interface to
 its model, as the TurtleBot3 Burger example below shows.
 [Living Proof Robot](https://docs.livingprooflabs.com/livingproof-robot/)
 </div>
