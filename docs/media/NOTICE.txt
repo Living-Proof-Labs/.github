@@ -37,13 +37,13 @@ Git blob SHA-1:
   g1-comparison.mp4            4faae73777c9c853420769a37bfd364dcec247a9
   g1-comparison-poster.jpg     e84323eb05b7136260ea32bad34e058d2505d433
   g1-comparison.en.vtt         0234f212e5a814890b8db9a2f7af309a8cc31be3
-  gazebo-g1-corner-left-path-map.svg 976cbcc42ea5fb04ae79d0cd857b3cf84b6ee216
+  gazebo-g1-corner-left-path-map.png cc616a830163b6dbbbf7349a47df39e08d755572
 
 SHA-256:
   g1-comparison.mp4            918330b81b9e4de5c6a5b9c5b3aa81de21c42e9ddd246c049e8b1acdb07ca0ca
   g1-comparison-poster.jpg     f4cf729e36fd5a6def52a151346e1aae842023694f74895ab3190452de361455
   g1-comparison.en.vtt         f98557762b887358a5c5dd41589e0ed96df42fcaf587e43d9b1c9543c5459aec
-  gazebo-g1-corner-left-path-map.svg e28ae5369615b3234b56f71f989f75b811c681f7647a25aa498091e50b25ba7c
+  gazebo-g1-corner-left-path-map.png 0f4057d963ba359d1f8620bc7d2f8183aaa9e2377a9f0cdbe3689c94262f536b
 
 Recording: 1280x720 H.264, 66.04 seconds, no audio track. Poster is the
 1280x720 JPEG shipped with the recording.
@@ -58,8 +58,9 @@ The page caption dates the recording 1 Nov 2026, specification v1.5.0.
 
 Gazebo scenario path map
 
-gazebo-g1-corner-left-path-map.svg is an unchanged copy of the scenario
-evaluator path map written for one published Gazebo run: the Unitree G1
+gazebo-g1-corner-left-path-map.png is a 2x PNG render (1520x1040, white
+background) of gazebo-g1-corner-left-path-map.svg, an unchanged copy of
+the scenario evaluator path map written for one published Gazebo run: the Unitree G1
 g1-gazebo-walk-corner-left trial (hallway-corner@0.3.0), graded FAIL, from
 livingproof-sim-gazebo scenarios dispatch 50669742846 (attempt 1), run
 01a294f0-2f3e-7e0f-8dd1-11c105265cd9.
@@ -69,6 +70,12 @@ Published source:
 Report view:
   https://docs.livingprooflabs.com/livingproof-sim-gazebo/scenarios/50669742846-1/#run=01a294f0-2f3e-7e0f-8dd1-11c105265cd9
 
-The file uses CSS variables with light fallback colors, so it renders with its
-light palette when embedded as an image. docs/index.md shows it on a white
-panel in both color schemes.
+The SVG uses CSS variables with light fallback colors, so it renders with its
+light palette when embedded as an image. The PNG was rendered from that SVG in
+headless Chromium at a device scale factor of 2 on a white background, and the
+SVG itself is not shipped. The documentation site publishes the PNG because
+its media policy accepts raster images rather than SVG. docs/index.md shows
+it on a white panel in both color schemes.
+
+Source SVG Git blob SHA-1: 976cbcc42ea5fb04ae79d0cd857b3cf84b6ee216
+Source SVG SHA-256: e28ae5369615b3234b56f71f989f75b811c681f7647a25aa498091e50b25ba7c
