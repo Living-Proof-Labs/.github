@@ -107,10 +107,10 @@ MuJoCo runs the delivered robot verification, and Gazebo runs the same
 packaged robot scenarios; both publish scenario reports for those runs. Mock
 simulators support inexpensive smoke runs. Scenarios and evaluators read
 recorded observations, so the simulator can change without rewriting them.
-[G1 MuJoCo scenario reports](https://docs.livingprooflabs.com/livingproof-unitree-g1/scenarios/) ·
-[Go1 MuJoCo scenario reports](https://docs.livingprooflabs.com/livingproof-unitree-go1/scenarios/) ·
-[T1 MuJoCo scenario reports](https://docs.livingprooflabs.com/livingproof-booster-t1/scenarios/) ·
-[Gazebo scenario reports](https://docs.livingprooflabs.com/livingproof-sim-gazebo/scenarios/)
+Scenario reports: MuJoCo ([G1](https://docs.livingprooflabs.com/livingproof-unitree-g1/scenarios/) ·
+[Go1](https://docs.livingprooflabs.com/livingproof-unitree-go1/scenarios/) ·
+[T1](https://docs.livingprooflabs.com/livingproof-booster-t1/scenarios/)) ·
+[Gazebo](https://docs.livingprooflabs.com/livingproof-sim-gazebo/scenarios/)
 </div>
 <div markdown>
 ### Robot
