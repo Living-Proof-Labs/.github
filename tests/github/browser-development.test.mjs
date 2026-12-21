@@ -25,7 +25,8 @@ test('Dockerfile uses pinned MCR Playwright noble base, pinned uv, checksummed T
   const fromLines = [...dockerfile.matchAll(/^FROM\s+(\S+)(?:\s+AS\s+(\S+))?/gm)].map(m => m[1]);
   assert.equal(fromLines.length, 2);
   assert.match(fromLines[0], /^ghcr\.io\/astral-sh\/uv:\d+\.\d+\.\d+@sha256:[0-9a-f]{64}$/);
-  assert.match(fromLines[1], /^mcr\.microsoft\.com\/playwright\/python:v\d+\.\d+\.\d+-noble@sha256:[0-9a-f]{64}$/);
+  const playwrightBase = fromLines[1].match(/^mcr\.microsoft\.com\/playwright\/python:v(\d+\.\d+\.\d+)-noble@sha256:[0-9a-f]{64}$/);
+  assert.ok(playwrightBase, 'Playwright base must use a Noble release tag and SHA-256 digest');
   assert.match(dockerfile, /^ARG TASK_VERSION=\d+\.\d+\.\d+$/m);
   assert.match(dockerfile, /^ARG NODE_VERSION=24\.\d+\.\d+$/m);
   assert.match(dockerfile, /task_checksums\.txt/);
@@ -33,7 +34,7 @@ test('Dockerfile uses pinned MCR Playwright noble base, pinned uv, checksummed T
   assert.match(dockerfile, /sha256sum -c -/);
   assert.match(dockerfile, /chmod -R a\+rX \/usr\/local\/bin \/usr\/local\/lib\/node_modules/);
   assert.doesNotMatch(dockerfile, /\blivingproof\b/i);
-  assert.equal(readPlaywrightVersionFromDockerfile(dockerfile), '1.66.0');
+  assert.equal(readPlaywrightVersionFromDockerfile(dockerfile), playwrightBase[1]);
 });
 
 test('Renovate customManagers match TASK_VERSION and NODE_VERSION in Dockerfile and browser-development in verify.yml', () => {
@@ -88,6 +89,10 @@ test('browser-development shell scripts pass bash syntax checks', () => {
 
 test('version.mjs compares SemVer numerically and bumps minor vs patch based on Playwright version', async () => {
   assert.ok(compareSemVer('1.10.0', '1.9.0') > 0);
+  assert.equal(
+    readPlaywrightVersionFromDockerfile(`FROM mcr.microsoft.com/playwright/python:v2.3.4-noble@sha256:${'a'.repeat(64)} AS browser-development\n`),
+    '2.3.4',
+  );
   assert.throws(() => readPlaywrightVersionFromDockerfile('FROM ubuntu:24.04\n'), /mcr\.microsoft\.com\/playwright\/python/);
 
   const initial = await selectNextVersion({
