@@ -130,10 +130,10 @@ The scenario evaluator draws each trial's path over the world. This path map
 comes from a published Gazebo run of the Unitree G1 in the
 `walk-corner-left` scenario, graded **FAIL**.
 
-<figure style="margin:1.25rem 0 1.5rem;max-width:100%;padding:0.9rem 1rem;border:1px solid var(--md-default-fg-color--lightest);border-radius:0.6rem;background:#ffffff;color:#1f2933">
+<figure style="margin:1.25rem 0 1.5rem;max-width:100%;padding:0.9rem 1rem;border:1px solid var(--md-default-fg-color--lightest);border-radius:0.6rem">
   <img src="media/gazebo-g1-corner-left-path-map.svg" alt="Top-down path map of a Gazebo Unitree G1 walk-corner-left trial: the path enters from the left, drifts away from the route at the corner, and ends at a point marked Left bounds (3.58 s) beside the outer wall, short of the exit at the top." width="760" height="520" loading="lazy" style="display:block;width:100%;max-width:760px;height:auto;margin:0 auto;background:#ffffff;border-radius:0.4rem" />
   <figcaption style="margin:0.75rem 0 0">
-    Unitree G1, <code style="color:#36464e;background:#f5f5f5">walk-corner-left</code>, <code style="color:#36464e;background:#f5f5f5">hallway-corner@0.3.0</code>, Gazebo. The path stays near the route until the corner (missed check 1), then drifts past the lateral limit of ±0.49 m (missed check 2, 3.42 s) and leaves the hallway bounds at 3.58 s, where the trial ends without reaching the exit.
+    Unitree G1, <code>walk-corner-left</code>, <code>hallway-corner@0.3.0</code>, Gazebo. The path stays near the route until the corner (missed check 1), then drifts past the lateral limit of ±0.49 m (missed check 2, 3.42 s) and leaves the hallway bounds at 3.58 s, where the trial ends without reaching the exit.
   </figcaption>
 </figure>
 
