@@ -17,12 +17,14 @@
   "customManagers": [
     {
       "customType": "regex",
-      "description": "Track Task release version in the shared browser-development Dockerfile.",
+      "description": "Track the same Task release in the browser-development Dockerfile and Verify workflow.",
       "managerFilePatterns": [
-        "/^Dockerfile$/"
+        "/^Dockerfile$/",
+        "/^\\.github\\/workflows\\/verify\\.yml$/"
       ],
       "matchStrings": [
-        "ARG TASK_VERSION=(?<currentValue>\\d+\\.\\d+\\.\\d+)"
+        "ARG TASK_VERSION=(?<currentValue>\\d+\\.\\d+\\.\\d+)",
+        "- uses: go-task/setup-task@[^\\r\\n]+\\r?\\n[ \\t]+with:[ \\t]*\\r?\\n[ \\t]+version: '(?<currentValue>\\d+\\.\\d+\\.\\d+)'"
       ],
       "datasourceTemplate": "github-releases",
       "depNameTemplate": "go-task/task",

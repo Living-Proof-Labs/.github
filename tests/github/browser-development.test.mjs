@@ -51,7 +51,16 @@ test('Renovate customManagers match TASK_VERSION and NODE_VERSION in Dockerfile 
   assert.equal(taskManager.extractVersionTemplate, '^v(?<version>.*)$');
   assert.match('Dockerfile', new RegExp(taskManager.managerFilePatterns[0].slice(1, -1)));
   const taskMatch = dockerfile.match(new RegExp(taskManager.matchStrings[0], 'm'));
-  assert.equal(taskMatch?.groups?.currentValue, '3.54.0');
+  assert.match(taskMatch?.groups?.currentValue ?? '', /^\d+\.\d+\.\d+$/);
+  assert.ok(taskManager.managerFilePatterns.some(pattern =>
+    new RegExp(pattern.slice(1, -1)).test('.github/workflows/verify.yml')));
+  const setupTaskSteps = [...verify.matchAll(/^\s*- uses: go-task\/setup-task@/gm)];
+  assert.ok(setupTaskSteps.length > 0);
+  const workflowTaskPins = [...verify.matchAll(new RegExp(taskManager.matchStrings[1], 'g'))];
+  assert.equal(workflowTaskPins.length, setupTaskSteps.length, 'Renovate must track each Verify Task setup');
+  for (const { groups } of workflowTaskPins) {
+    assert.equal(groups.currentValue, taskMatch.groups.currentValue, 'Verify and Dockerfile must pin the same Task release');
+  }
 
   const nodeManager = renovate.customManagers.find(m => m.depNameTemplate === 'node');
   assert.equal(nodeManager.datasourceTemplate, 'node-version');
