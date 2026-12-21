@@ -13,7 +13,7 @@ import {
   resolveNextVersion,
   selectNextVersion,
 } from '../../tools/browser-development/version.mjs';
-import { WATCHED_PATHS, detectImageChanged } from '../../tools/browser-development/image-changed.mjs';
+import { WATCHED_PATHS, detectImageChanged, selectPublishedImageTag } from '../../tools/browser-development/image-changed.mjs';
 import { buildImageRecord } from '../../tools/browser-development/record-index.mjs';
 
 const root = new URL('../../', import.meta.url);
@@ -410,10 +410,25 @@ esac
   assert.equal(apiFail.pushed, false, 'non-404 release API failure must fail before docker push');
 });
 
+test('selects the newest published stable release with a complete browser image receipt', () => {
+  const release = (tag_name, override = {}) => ({
+    tag_name, draft: false, prerelease: false, published_at: '2026-12-21T00:00:00Z',
+    assets: ['browser-development-image.json', 'SHA256SUMS'].map(name => ({ name, state: 'uploaded' })),
+    ...override,
+  });
+  assert.equal(selectPublishedImageTag([
+    [release('v1.11.5', { assets: [] }), release('v1.11.4', { draft: true }), release('v1.11.3', { prerelease: true })],
+    [release('v1.11.2', { published_at: null }), release('v1.11.1', { assets: [{ name: 'browser-development-image.json', state: 'uploaded' }] }),
+      release('v1.9.9'), release('v1.10.0'), release('v1.11.0-rc.1')],
+  ]), 'v1.10.0');
+  assert.equal(selectPublishedImageTag([[]]), '');
+  assert.throws(() => selectPublishedImageTag([{}]), /Expected arrays/);
+});
+
 test('image-changed.mjs detects Dockerfile and tool changes accurately across git events', () => {
-  assert.equal(detectImageChanged({ eventName: 'schedule', beforeSha: 'a'.repeat(40) }), false);
-  assert.equal(detectImageChanged({ eventName: 'workflow_dispatch', beforeSha: 'a'.repeat(40) }), false);
-  assert.equal(detectImageChanged({ eventName: 'push', beforeSha: '0'.repeat(40) }), true);
+  assert.equal(detectImageChanged({ eventName: 'schedule' }), false);
+  assert.equal(detectImageChanged({ eventName: 'workflow_dispatch' }), false);
+  assert.equal(detectImageChanged({ eventName: 'push' }), true);
   assert.throws(() => detectImageChanged({ eventName: 'issue_comment' }), /Unsupported event/);
 
   const dir = mkdtempSync(join(tmpdir(), 'bd-img-chg-'));
@@ -444,14 +459,23 @@ test('image-changed.mjs detects Dockerfile and tool changes accurately across gi
     git(['add', 'tools/browser-development/smoke-test.sh']);
     git(['commit', '-m', 'tool']);
     const c4 = git(['rev-parse', 'HEAD']);
+    git(['tag', 'v1.0.0', c1]);
+    writeFileSync(join(dir, 'README.md'), 'another docs change\n');
+    git(['add', 'README.md']);
+    git(['commit', '-m', 'docs after image change']);
+    const c5 = git(['rev-parse', 'HEAD']);
 
     const runGit = args => execFileSync('git', ['-C', dir, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
     assert.deepEqual(WATCHED_PATHS, ['Dockerfile', 'tools/browser-development']);
     assert.equal(detectImageChanged({ eventName: 'pull_request', prBase: c1, prHead: c2, git: runGit }), false);
     assert.equal(detectImageChanged({ eventName: 'merge_group', mergeBase: c1, headSha: c2, git: runGit }), false);
-    assert.equal(detectImageChanged({ eventName: 'push', beforeSha: c1, headSha: c2, git: runGit }), false);
+    assert.equal(detectImageChanged({ eventName: 'push', publishedImageTag: 'v1.0.0', headSha: c2, git: runGit }), false);
     assert.equal(detectImageChanged({ eventName: 'pull_request', prBase: c2, prHead: c3, git: runGit }), true);
-    assert.equal(detectImageChanged({ eventName: 'push', beforeSha: c3, headSha: c4, git: runGit }), true);
+    assert.equal(detectImageChanged({ eventName: 'pull_request', prBase: c4, prHead: c5, git: runGit }), false);
+    assert.equal(detectImageChanged({ eventName: 'push', publishedImageTag: 'v1.0.0', headSha: c5, git: runGit }), true);
+    git(['tag', 'v1.1.0', c4]);
+    assert.equal(detectImageChanged({ eventName: 'push', publishedImageTag: 'v1.1.0', headSha: c5, git: runGit }), false);
+    assert.throws(() => detectImageChanged({ eventName: 'push', publishedImageTag: 'v9.9.9', headSha: c5, git: runGit }), /tag is unavailable/);
     assert.equal(detectImageChanged({ eventName: 'pull_request', prBase: 'b'.repeat(40), prHead: c4, git: runGit }), true);
   } finally {
     rmSync(dir, { recursive: true, force: true });
