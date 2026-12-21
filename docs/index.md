@@ -77,6 +77,82 @@ One recorded comparison shows that loop on a single date: the same hallway, two 
 [Walk through the full loop](vision.md#from-a-requirement-to-the-next-improvement)
 and [learn what a grade does—and does not—mean](vision.md#evaluation-is-not-diagnosis).
 
+## Plug in each part
+
+Living Proof Verification™ keeps four parts separate, so you can change one
+without rewriting the others: the **scenario** you ask the robot to do, the
+**evaluators** that check it, the **simulator** it runs in, and the **robot**
+under test.
+
+<div class="how-steps" markdown>
+<div markdown>
+### Scenarios
+What the robot is asked to do in a world: walk a hallway, turn a corner, or
+return the way it came. Scenarios are versioned with their world, so the same
+request can run again on the next software version.
+[Test worlds](https://docs.livingprooflabs.com/livingproof-worlds/)
+</div>
+<div markdown>
+### Evaluators
+Automated checks that grade each trial from recorded evidence. The scenario
+evaluator also has a live mode that can settle a failure, such as a fall, wall
+contact or lateral deviation, while the trial is still running, so the trial
+can stop early. An MCP review offer for human-assisted review of saved results
+is being qualified for the template.
+[Scenario evaluator](https://docs.livingprooflabs.com/livingproof-evaluator-scenario/)
+</div>
+<div markdown>
+### Sim
+MuJoCo runs the delivered robot verification. Gazebo runs the same packaged
+robot scenarios in published scenario reports, and mock simulators support
+inexpensive smoke runs. Scenarios and evaluators read recorded observations,
+so the simulator can change without rewriting them.
+[Gazebo scenario reports](https://docs.livingprooflabs.com/livingproof-sim-gazebo/scenarios/)
+</div>
+<div markdown>
+### Robot
+Reference robot packages cover the Unitree G1, Unitree Go1 and Booster T1. A
+customer robot joins through a thin adapter that maps the robot interface to
+its model, as the TurtleBot3 Burger example below shows.
+[Living Proof Robot](https://docs.livingprooflabs.com/livingproof-robot/)
+</div>
+</div>
+
+### See a failure explained
+
+The scenario evaluator draws each trial's path over the world. This path map
+comes from a published Gazebo run of the Unitree G1 in the
+`walk-corner-left` scenario, graded **FAIL**.
+
+<figure style="margin:1.25rem 0 1.5rem;max-width:100%;padding:0.9rem 1rem;border:1px solid var(--md-default-fg-color--lightest);border-radius:0.6rem;background:#ffffff;color:#1f2933">
+  <a href="https://docs.livingprooflabs.com/livingproof-sim-gazebo/scenarios/50669742846-1/#run=01a294f0-2f3e-7e0f-8dd1-11c105265cd9">
+    <img src="media/gazebo-g1-corner-left-path-map.svg" alt="Top-down path map of a Gazebo Unitree G1 walk-corner-left trial: the path enters from the left, drifts away from the route at the corner, and ends at a point marked Left bounds (3.58 s) beside the outer wall, short of the exit at the top." width="760" height="520" loading="lazy" style="display:block;width:100%;max-width:760px;height:auto;margin:0 auto;background:#ffffff;border-radius:0.4rem" />
+  </a>
+  <figcaption style="margin:0.75rem 0 0">
+    Unitree G1, <code>walk-corner-left</code>, <code>hallway-corner@0.3.0</code>, Gazebo. The path stays near the route until the corner (missed check 1), then drifts past the lateral limit of ±0.49 m (missed check 2, 3.42 s) and leaves the hallway bounds at 3.58 s, where the trial ends without reaching the exit.
+    <a href="https://docs.livingprooflabs.com/livingproof-sim-gazebo/scenarios/50669742846-1/#run=01a294f0-2f3e-7e0f-8dd1-11c105265cd9">Open this run in the Gazebo scenario report</a>.
+  </figcaption>
+</figure>
+
+### Bring your own robot
+
+Start from the [verification report template](https://github.com/Living-Proof-Labs/verification-report-template),
+the same starter the [quickstart](quickstart.md) uses, and add your robot.
+
+- [TurtleBot3 Burger example](https://github.com/Living-Proof-Labs/example-robotis-burger):
+  a customer-style repository generated from the template. Integrating the
+  ROBOTIS TurtleBot3 Burger took one robot adapter file,
+  [`src/livingproof_robotis_burger/\_\_init\_\_.py`](https://github.com/Living-Proof-Labs/example-robotis-burger/blob/main/src/livingproof_robotis_burger/__init__.py)
+  (59 lines), which maps the base velocity command to the two wheel velocities,
+  plus a 14-line
+  [`verify.json`](https://github.com/Living-Proof-Labs/example-robotis-burger/blob/main/.github/livingproof/verify.json)
+  that selects the robot, simulator and world. It runs a simulation-only
+  MuJoCo hallway drive recorded by the Run Integrity evaluator.
+- **Fauna Sprout example:** a second customer-style repository generated from
+  the template, for a simulation-only Sprout hallway run. It is not an official
+  Fauna project. It is still waiting for a stock policy export, and its
+  workflow still runs the template's Unitree G1, so no Sprout result exists yet.
+
 ## What you bring, what you get
 
 **You build the robot software. We provide the verification workflow. You get
