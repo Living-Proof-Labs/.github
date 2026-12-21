@@ -122,7 +122,7 @@ and
 Each name opens that robot's published scenario reports.
 
 A customer robot joins through a thin adapter that maps the robot interface to
-its model, as the TurtleBot3 Burger example below shows.
+its model.
 [Living Proof Robot](https://docs.livingprooflabs.com/livingproof-robot/)
 </div>
 </div>
