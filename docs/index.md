@@ -139,19 +139,15 @@ comes from a published Gazebo run of the Unitree G1 in the
 Start from the [verification report template](https://github.com/Living-Proof-Labs/verification-report-template),
 the same starter the [quickstart](quickstart.md) uses, and add your robot.
 
-- [TurtleBot3 Burger example](https://github.com/Living-Proof-Labs/example-robotis-burger):
-  a customer-style repository generated from the template. Integrating the
-  ROBOTIS TurtleBot3 Burger took one robot adapter file,
-  [`src/livingproof_robotis_burger/__init__.py`](https://github.com/Living-Proof-Labs/example-robotis-burger/blob/main/src/livingproof_robotis_burger/__init__.py)
-  (59 lines), which maps the base velocity command to the two wheel velocities,
-  plus a 14-line
-  [`verify.json`](https://github.com/Living-Proof-Labs/example-robotis-burger/blob/main/.github/livingproof/verify.json)
-  that selects the robot, simulator and world. It runs a simulation-only
-  MuJoCo hallway drive recorded by the Run Integrity evaluator.
-- **Fauna Sprout example:** a second customer-style repository generated from
-  the template, for a simulation-only Sprout hallway run. It is not an official
-  Fauna project. It is still waiting for a stock policy export, and its
-  workflow still runs the template's Unitree G1, so no Sprout result exists yet.
+The [TurtleBot3 Burger example](https://github.com/Living-Proof-Labs/example-robotis-burger)
+is a customer-style repository generated from the template. Integrating the
+ROBOTIS TurtleBot3 Burger took one robot adapter file,
+[`src/livingproof_robotis_burger/__init__.py`](https://github.com/Living-Proof-Labs/example-robotis-burger/blob/main/src/livingproof_robotis_burger/__init__.py)
+(59 lines), which maps the base velocity command to the two wheel velocities,
+plus a 14-line
+[`verify.json`](https://github.com/Living-Proof-Labs/example-robotis-burger/blob/main/.github/livingproof/verify.json)
+that selects the robot, simulator and world. It runs a simulation-only
+MuJoCo hallway drive recorded by the Run Integrity evaluator.
 
 ## What you bring, what you get
 
