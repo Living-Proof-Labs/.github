@@ -296,7 +296,7 @@ jobs:
           PR_BASE: ${{ github.event.pull_request.base.sha }}
           PR_HEAD: ${{ github.event.pull_request.head.sha }}
           MERGE_BASE: ${{ github.event.merge_group.base_sha }}
-          BEFORE_SHA: ${{ github.event.before }}
+          GH_TOKEN: ${{ github.event_name == 'push' && github.token || '' }}
           HEAD_SHA: ${{ github.sha }}
   browser-development:
     name: Build and smoke-test browser-development
