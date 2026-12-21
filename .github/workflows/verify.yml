@@ -155,7 +155,7 @@ jobs:
           REQUIRE_PYPI_PREVIEW: 'true'
           PYPI_PREVIEW_BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
       - if: always()
-        uses: dorny/test-reporter@dc3a92680fcc15842eef52e8c4606ea7ce6bd3f3 # v2.1.1
+        uses: dorny/test-reporter@df6247429542221bc30d46a036ee47af1102c451 # v2.7.0
         with:
           name: Repository settings
           path: artifacts/repository-settings.xml
@@ -219,7 +219,7 @@ jobs:
           PYPI_RECEIPT: ${{ needs.pypi-reconcile.outputs.managed == 'true' && 'artifacts/pypi-reconciliation/pypi.json' || '' }}
           BEFORE_SHA: ${{ github.event.before }}
       - if: always()
-        uses: dorny/test-reporter@dc3a92680fcc15842eef52e8c4606ea7ce6bd3f3 # v2.1.1
+        uses: dorny/test-reporter@df6247429542221bc30d46a036ee47af1102c451 # v2.7.0
         with:
           name: Strict repository settings
           path: artifacts/repository-settings.xml
@@ -251,7 +251,7 @@ jobs:
       - run: task setup
       - run: task github:apps:bootstrap:test
       - if: always()
-        uses: dorny/test-reporter@dc3a92680fcc15842eef52e8c4606ea7ce6bd3f3 # v2.1.1
+        uses: dorny/test-reporter@df6247429542221bc30d46a036ee47af1102c451 # v2.7.0
         with:
           name: App bootstrap scenarios
           path: artifacts/app-bootstrap.xml
@@ -284,7 +284,7 @@ jobs:
       - run: task setup
       - run: task github:settings:scenarios
       - if: always()
-        uses: dorny/test-reporter@dc3a92680fcc15842eef52e8c4606ea7ce6bd3f3 # v2.1.1
+        uses: dorny/test-reporter@df6247429542221bc30d46a036ee47af1102c451 # v2.7.0
         with:
           name: Inventory reconciliation scenarios
           path: artifacts/settings-scenarios.xml
