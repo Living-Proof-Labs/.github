@@ -69,7 +69,7 @@ jobs:
 
       - name: Assemble open PR previews over minimal Pages root
         id: assemble
-        uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/publish-pr-previews@e559f02f6d2e9648986aa3dbbdb69051cb836c86 # v2.8.6
+        uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/publish-pr-previews@d2f3e6b049be39ad72f373f4e5f4d05bea2d346d # v2.9.0
         with:
           preview-workflow: verify.yml
           main-dir: ${{ runner.temp }}/pages-root
@@ -79,7 +79,7 @@ jobs:
       - name: Deploy Pages
         if: steps.assemble.outputs.published == 'true'
         id: deployment
-        uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/deploy-pages@e559f02f6d2e9648986aa3dbbdb69051cb836c86 # v2.8.6
+        uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/deploy-pages@d2f3e6b049be39ad72f373f4e5f4d05bea2d346d # v2.9.0
         with:
           artifact_name: github-pages-${{ github.run_attempt }}
 
