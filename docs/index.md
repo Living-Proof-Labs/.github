@@ -196,8 +196,9 @@ does better, whether it meets the bar, and why.
 
 **Living Proof Verification™**, open-source:
 
-- Robot verification in MuJoCo simulation for the Unitree G1, Go1 and Booster T1
-  running the walk-hallway capability for each pinned robot configuration
+- Robot verification in MuJoCo and Gazebo simulation for selected Unitree G1,
+  Go1 and Booster T1 scenarios. Coverage and outcomes vary by robot, simulator
+  and scenario ([Published qualification reports](https://docs.livingprooflabs.com/release-qualification/docs/reports/index.html))
 - Versioned capability specifications and an explicit, versioned grading policy
 - Verification reports with the latest grade, run history and evidence per robot
   and variant ([How to read a report](reading-reports.md))
@@ -206,7 +207,7 @@ does better, whether it meets the bar, and why.
 <span class="badge badge-next">Next</span>
 
 - Robots and variants not yet on the published reports
-- Gazebo as a second simulator
+- Broader simulator parity and scenario coverage
 - Physical robots running the same scenarios, with partner companies
 - **Living Proof Diagnosis™**: agents and people reviewing evidence and code
   together to suggest a path to a fix
@@ -263,7 +264,7 @@ and open its report. Then find the project for your part of the work.
 
 ### Demos, workflows, and CI actions
 
-- **Release qualification** — Qualifies release candidates across robot, simulation, and scenario combinations before template promotion. Not yet published · [GitHub](https://github.com/Living-Proof-Labs/release-qualification)
+- **Release qualification** — Qualifies release candidates across robot, simulator and scenario combinations before template promotion. [Reports](https://docs.livingprooflabs.com/release-qualification/docs/reports/index.html) · [GitHub](https://github.com/Living-Proof-Labs/release-qualification)
 - **Verification report template** — Starter repository for verifying a robot in simulation and building reports with Living Proof. [Report](https://docs.livingprooflabs.com/verification-report-template/) · [GitHub](https://github.com/Living-Proof-Labs/verification-report-template)
 - **Verify Action** — Runs verification in GitHub Actions. [Docs](https://docs.livingprooflabs.com/verify-action/) · [GitHub](https://github.com/Living-Proof-Labs/verify-action)
 - **Report Action** — Publishes reports from stored verification results. [Docs](https://docs.livingprooflabs.com/report-action/) · [GitHub](https://github.com/Living-Proof-Labs/report-action)
@@ -288,17 +289,17 @@ and open its report. Then find the project for your part of the work.
 
 ### Evaluators and health
 
-- **Evaluator contract** — Shared contract definitions at v1.0.0 (`schema/defs.schema.json`). Observable vocabulary and observation bindings remain design work. [Docs](https://docs.livingprooflabs.com/livingproof-evaluator/) · [GitHub](https://github.com/Living-Proof-Labs/livingproof-evaluator)
-- **Scenario evaluator** — Deterministic per-trial results from observation JSON at v1.2.1. Records observation, manifest, and graded-threshold digests. Gherkin vocabulary, MCAP reading, and bindings remain unfinished. [Docs](https://docs.livingprooflabs.com/livingproof-evaluator-scenario/) · [GitHub](https://github.com/Living-Proof-Labs/livingproof-evaluator-scenario)
-- **Health evaluator** — Planned robot health evaluation; repository bootstrap in progress, implementation not yet published. [Docs](https://docs.livingprooflabs.com/livingproof-evaluator-health/) · [GitHub](https://github.com/Living-Proof-Labs/livingproof-evaluator-health)
-- **Model Context Protocol (MCP) evaluator** — Design for asynchronous evaluation of saved verification results; implementation not yet published. [Docs](https://docs.livingprooflabs.com/livingproof-evaluator-mcp/) · [GitHub](https://github.com/Living-Proof-Labs/livingproof-evaluator-mcp)
-- **Run evaluator** — Planned evaluation of run infrastructure and evidence suitability for judging the robot; implementation not yet published. [Docs](https://docs.livingprooflabs.com/livingproof-evaluator-run/) · [GitHub](https://github.com/Living-Proof-Labs/livingproof-evaluator-run)
+- **Evaluator contract** — Shared observable vocabulary, observation bindings, evaluator contracts and result formats. [Docs](https://docs.livingprooflabs.com/livingproof-evaluator/) · [GitHub](https://github.com/Living-Proof-Labs/livingproof-evaluator)
+- **Scenario evaluator** — Grades versioned scenario checks against recorded observations and cited limits, including MCAP through observation bindings. [Docs](https://docs.livingprooflabs.com/livingproof-evaluator-scenario/) · [GitHub](https://github.com/Living-Proof-Labs/livingproof-evaluator-scenario)
+- **Health evaluator** — Reports advisory metrics from recorded observations without grading the robot or establishing physical robot health. [Docs](https://docs.livingprooflabs.com/livingproof-evaluator-health/) · [GitHub](https://github.com/Living-Proof-Labs/livingproof-evaluator-health)
+- **Model Context Protocol (MCP) evaluator** — Released tools for human-assisted review of saved runs without rewriting original evidence. Customer-template adoption is tracked separately. [Docs](https://docs.livingprooflabs.com/livingproof-evaluator-mcp/) · [GitHub](https://github.com/Living-Proof-Labs/livingproof-evaluator-mcp)
+- **Run evaluator** — Checks execution and evidence suitability separately from the robot outcome. [Docs](https://docs.livingprooflabs.com/livingproof-evaluator-run/) · [GitHub](https://github.com/Living-Proof-Labs/livingproof-evaluator-run)
 - **Health observation** — Time-indexed robot wellness and health observation plugin. [Docs](https://docs.livingprooflabs.com/livingproof-health/) · [GitHub](https://github.com/Living-Proof-Labs/livingproof-health)
 
 ### Simulators and worlds
 
-- **MuJoCo simulator** — The simulator the delivered robot verification runs in. [Docs](https://docs.livingprooflabs.com/livingproof-sim-mujoco/) · [GitHub](https://github.com/Living-Proof-Labs/livingproof-sim-mujoco)
-- **Gazebo simulator** — A second simulator; robot verification support is unfinished. [Docs](https://docs.livingprooflabs.com/livingproof-sim-gazebo/) · [GitHub](https://github.com/Living-Proof-Labs/livingproof-sim-gazebo)
+- **MuJoCo simulator** — Runs selected published robot scenarios in MuJoCo. [Docs](https://docs.livingprooflabs.com/livingproof-sim-mujoco/) · [GitHub](https://github.com/Living-Proof-Labs/livingproof-sim-mujoco)
+- **Gazebo simulator** — Runs selected published robot scenarios in Gazebo; coverage varies by robot and scenario. [Docs](https://docs.livingprooflabs.com/livingproof-sim-gazebo/) · [GitHub](https://github.com/Living-Proof-Labs/livingproof-sim-gazebo)
 - **Test worlds** — Versioned, engine-neutral robot test worlds. [Docs](https://docs.livingprooflabs.com/livingproof-worlds/) · [GitHub](https://github.com/Living-Proof-Labs/livingproof-worlds)
 - **Living Proof Sim** — Simulator interfaces and deterministic test doubles. [Docs](https://docs.livingprooflabs.com/livingproof-sim/) · [GitHub](https://github.com/Living-Proof-Labs/livingproof-sim)
 

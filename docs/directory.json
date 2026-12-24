@@ -36,7 +36,7 @@
       "repository": "livingproof-sim-mujoco",
       "title": "MuJoCo simulator",
       "url": "https://docs.livingprooflabs.com/livingproof-sim-mujoco/",
-      "scope": "MuJoCo engine used by the delivered walk-hallway robot verification"
+      "scope": "Runs selected published robot scenarios in MuJoCo"
     },
     {
       "repository": "collaboration-guidelines",
@@ -48,25 +48,25 @@
       "repository": "livingproof-evaluator",
       "title": "Evaluator contract",
       "url": "https://docs.livingprooflabs.com/livingproof-evaluator/",
-      "scope": "Shared contract definitions at v1.0.0 (schema/defs.schema.json). Observable vocabulary and observation bindings remain design work"
+      "scope": "Shared observable vocabulary, observation bindings, evaluator contracts and result formats"
     },
     {
       "repository": "livingproof-evaluator-health",
       "title": "Health evaluator",
       "url": "https://docs.livingprooflabs.com/livingproof-evaluator-health/",
-      "scope": "Repository scaffold and command-line interface; robot health evaluation remains planned"
+      "scope": "Reports advisory metrics from recorded observations without grading the robot or establishing physical robot health"
     },
     {
       "repository": "livingproof-evaluator-mcp",
       "title": "Model Context Protocol (MCP) evaluator",
       "url": "https://docs.livingprooflabs.com/livingproof-evaluator-mcp/",
-      "scope": "Design, sequence diagrams, and CLI scaffold for asynchronous evaluation; provider implementation remains planned"
+      "scope": "Released tools for human-assisted review of saved runs without rewriting original evidence; customer-template adoption tracked separately"
     },
     {
       "repository": "livingproof-evaluator-run",
       "title": "Run evaluator",
       "url": "https://docs.livingprooflabs.com/livingproof-evaluator-run/",
-      "scope": "Planned evaluation of run infrastructure and evidence suitability; implementation not yet published"
+      "scope": "Checks execution and evidence suitability separately from the robot outcome"
     },
     {
       "repository": "livingproof-booster-t1",
@@ -78,7 +78,7 @@
       "repository": "livingproof-evaluator-scenario",
       "title": "Scenario evaluator",
       "url": "https://docs.livingprooflabs.com/livingproof-evaluator-scenario/",
-      "scope": "Deterministic per-trial results from observation JSON at v1.2.1. Records observation, manifest, and graded-threshold digests. Gherkin vocabulary, MCAP reading, and bindings remain unfinished"
+      "scope": "Grades versioned scenario checks against recorded observations and cited limits, including MCAP through observation bindings"
     },
     {
       "repository": "livingproof-worlds",
@@ -102,7 +102,7 @@
       "repository": "livingproof-sim-gazebo",
       "title": "Gazebo simulator",
       "url": "https://docs.livingprooflabs.com/livingproof-sim-gazebo/",
-      "scope": "Simulator project; robot verification support unfinished"
+      "scope": "Runs selected published robot scenarios in Gazebo; coverage varies by robot and scenario"
     },
     {
       "repository": "livingproof-verifier",
@@ -174,27 +174,27 @@
     {
       "repository": "livingproof-evaluator",
       "title": "Evaluator contract",
-      "summary": "Shared contract definitions at v1.0.0. Observable vocabulary and observation bindings remain design work"
+      "summary": "Shared observable vocabulary, observation bindings, evaluator contracts and result formats"
     },
     {
       "repository": "livingproof-evaluator-health",
       "title": "Health evaluator",
-      "summary": "Planned robot health evaluation; repository bootstrap in progress, implementation not yet published"
+      "summary": "Reports advisory metrics from recorded observations without grading the robot or establishing physical robot health"
     },
     {
       "repository": "livingproof-evaluator-mcp",
       "title": "Model Context Protocol (MCP) evaluator",
-      "summary": "Design for asynchronous evaluation of saved verification results; implementation not yet published"
+      "summary": "Released tools for human-assisted review of saved runs without rewriting original evidence; customer-template adoption tracked separately"
     },
     {
       "repository": "livingproof-evaluator-run",
       "title": "Run evaluator",
-      "summary": "Planned evaluation of run infrastructure and evidence suitability; implementation not yet published"
+      "summary": "Checks execution and evidence suitability separately from the robot outcome"
     },
     {
       "repository": "livingproof-evaluator-scenario",
       "title": "Scenario evaluator",
-      "summary": "Deterministic per-trial results from observation JSON at v1.2.1. Gherkin vocabulary, MCAP reading, and bindings remain unfinished"
+      "summary": "Grades versioned scenario checks against recorded observations and cited limits, including MCAP through observation bindings"
     },
     {
       "repository": "livingproof",
@@ -218,12 +218,12 @@
     {
       "repository": "livingproof-sim-mujoco",
       "title": "MuJoCo simulator",
-      "summary": "Simulator used by the delivered robot verification"
+      "summary": "Runs selected published robot scenarios in MuJoCo"
     },
     {
       "repository": "livingproof-sim-gazebo",
       "title": "Gazebo simulator",
-      "summary": "Simulator project; robot verification support unfinished"
+      "summary": "Runs selected published robot scenarios in Gazebo; coverage varies by robot and scenario"
     },
     {
       "repository": "livingproof-worlds",
@@ -305,7 +305,11 @@
     {
       "repository": "release-qualification",
       "title": "Release qualification",
-      "summary": "Qualifies release candidates across robot, simulation, and scenario combinations before template promotion."
+      "summary": "Qualifies release candidates across robot, simulator and scenario combinations before template promotion",
+      "documentation": {
+        "label": "Reports",
+        "url": "https://docs.livingprooflabs.com/release-qualification/docs/reports/index.html"
+      }
     },
     {
       "repository": "verify-action",
