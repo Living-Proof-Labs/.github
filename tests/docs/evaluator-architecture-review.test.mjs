@@ -65,15 +65,27 @@ test('the reporter stays render-only', () => {
   assert.doesNotMatch(architecture, /the reporter (computes|grades|recomputes)/i);
 });
 
-test('the homepage and directory use the same unfinished-work boundary', () => {
-  const contract = directory.projects.find((p) => p.repository === 'livingproof-evaluator');
-  const scenario = directory.projects.find((p) => p.repository === 'livingproof-evaluator-scenario');
-  assert.match(contract.summary, /v1\.0\.0/);
-  assert.match(contract.summary, /remain design work/);
-  assert.match(scenario.summary, /v1\.2\.1/);
-  assert.match(scenario.summary, /remain unfinished/);
-  assert.match(index, /Shared contract definitions at v1\.0\.0/);
-  assert.match(index, /Observable vocabulary and observation bindings remain design work/);
-  assert.match(index, /Deterministic per-trial results from observation JSON at v1\.2\.1/);
-  assert.match(index, /Gherkin vocabulary, MCAP reading, and bindings remain unfinished/);
+test('the homepage and directory distinguish released evaluator tools and their current scope', () => {
+  const expected = new Map([
+    ['livingproof-evaluator', /observable vocabulary, observation bindings, evaluator contracts and result formats/],
+    ['livingproof-evaluator-scenario', /recorded observations and cited limits, including MCAP through observation bindings/],
+    ['livingproof-evaluator-health', /advisory metrics from recorded observations without grading the robot or establishing physical robot health/],
+    ['livingproof-evaluator-mcp', /human-assisted review of saved runs without rewriting original evidence/],
+    ['livingproof-evaluator-run', /execution and evidence suitability separately from the robot outcome/],
+    ['livingproof-sim-gazebo', /selected published robot scenarios in Gazebo; coverage varies by robot and scenario/],
+  ]);
+  for (const [repo, scope] of expected) {
+    assert.match(directory.projects.find((p) => p.repository === repo).summary, scope);
+    assert.match(directory.manuals.find((p) => p.repository === repo).scope, scope);
+    const row = index.split('\n').find((line) =>
+      line.startsWith('- **') && line.includes(`[GitHub](https://github.com/Living-Proof-Labs/${repo})`));
+    assert.match(row, scope);
+  }
+  const qualification = directory.projects.find((p) => p.repository === 'release-qualification');
+  assert.equal(qualification.documentation.label, 'Reports');
+  assert.equal(qualification.documentation.url, 'https://docs.livingprooflabs.com/release-qualification/docs/reports/index.html');
+  assert.ok(index.includes(`[Reports](${qualification.documentation.url})`));
+  assert.match(index, /Customer-template adoption is tracked separately/);
+  assert.match(index, /Not supported:\*\* physical-robot execution/);
+  assert.match(index, /a simulation result applies only to its/);
 });
