@@ -21,6 +21,12 @@
       "license": "Apache-2.0"
     },
     {
+      "source": "docs/external-static-hosting.md",
+      "path": "external-static-hosting.md",
+      "title": "External static hosting",
+      "license": "Apache-2.0"
+    },
+    {
       "source": "docs/vision.md",
       "path": "vision.md",
       "title": "Vision and terminology",
