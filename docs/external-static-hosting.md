@@ -34,7 +34,7 @@ Before moving off Pages, try the lower-friction steps first:
 
 1. Enable evidence compression (`compress-evidence: 'true'`, or `--compress` on
    `livingproof report versioned`).
-2. Enable trial-data compression (`compress-trial-data: 'true'`, or
+2. Enable trial-data compression (set `compress-trial-data` to `'true'`, or use
    `--compress-trial-data`), noting that plain HTTP clients must read
    `evidence-manifest.json` to locate and decode compressed trial JSON.
 3. Reduce `keep-versions` (`--keep`) if fewer historical versions are enough.
