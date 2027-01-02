@@ -83,12 +83,16 @@ malicious workflow code to `main` could misuse that token. Keep `main` write
 access limited to trusted maintainers and retain the selected-repository App
 installation scope.
 
-Then use **Actions → Apply repository settings → Run workflow** on `main`.
-The only input is **Apply**, false by default. Preview (`apply=false`) and
-apply (`apply=true`) both start from `main` with no required reviewers. Every
-run previews every repository
+Pushes to protected `main` that change `config/github/**` or
+`.github/workflows/apply-repository-settings.yml` automatically run preview,
+apply (`scope=all`), and readback in one workflow run. For manual reruns or
+read-only previews, use **Actions → Apply repository settings → Run workflow**
+on `main` (`scope` defaults to `pypi`, `apply` defaults to `false`). Preview
+(`apply=false`) and apply (`apply=true`) both start from `main` with no
+required reviewers. Every run previews every repository
 in the canonical inventory, including Pages setup and HTTPS. Registration defines
-the selection; adding a repository neither applies it nor expands access.
+the selection; adding a repository neither expands access nor writes PyPI
+environments in `all` mode (PyPI writes stay in `reconcile-pypi.yml`).
 
 Review the complete preview artifact and job summary, including unresolved
 entries, before dispatching apply (`apply=true`) on `main`. The same source revision and

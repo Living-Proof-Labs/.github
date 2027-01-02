@@ -86,10 +86,18 @@ It is dated evidence, not a current API measurement.
 
 ## Apply a reviewed change
 
-The following describes the legacy saved-plan repair workflow; normal PyPI
-reconciliation follows the protected-merge path in Python publication environments
-below. Open **Actions → Apply repository settings → Run workflow** on `main`.
-**Apply** defaults to false. **Scope** defaults to `pypi`, the bounded Python
+Merging a change under `config/github/**` or to
+`.github/workflows/apply-repository-settings.yml` onto protected `main`
+automatically runs **Apply repository settings** with `scope=all`: preview,
+apply the saved plan, and strict readback in one serialized run (sharing the
+`repository-settings` concurrency group with `reconcile-pypi.yml` so two runs
+never apply at the same time). PyPI environment writes remain owned by
+`reconcile-pypi.yml`; in `all` mode PyPI drift is report-only. If a change
+only modifies `config/github/pypi-activation.json`, `apply-repository-settings`
+may still report PyPI drift if it runs before `reconcile-pypi.yml` finishes.
+
+For manual reruns or read-only previews, open **Actions → Apply repository settings → Run workflow**
+on `main`. **Apply** defaults to false. **Scope** defaults to `pypi`, the bounded Python
 environment rollout described below; `all` explicitly selects the pre-existing
 full-inventory controller and requires separate authorization. There is no
 repository selector. Full reconciliation includes general settings, sponsorships, known
@@ -206,8 +214,10 @@ artifacts for 14 days. The schedule is `16:17` Coordinated Universal Time
 (UTC): 02:17 Australian Eastern Standard Time or 03:17 Australian Eastern
 Daylight Time. GitHub cron does not track daylight-saving transitions.
 
-No audit auto-remediates drift. Review a policy change and use the manual apply
-workflow when a write is intended.
+No audit auto-remediates drift. Merging a reviewed change under
+`config/github/**` or `.github/workflows/apply-repository-settings.yml` onto
+protected `main` triggers the apply workflow automatically; manual dispatch
+remains available for reruns or previews.
 
 
 ## Required checks: capability and staged adoption
@@ -431,7 +441,10 @@ Manual dispatch of that workflow remains available for repair (`apply: true`)
 or read-only preview (the default). Local read-only inspection is
 `task github:settings:reconcile -- --pypi-only --dry-run`.
 The generic settings workflow retains its separate saved-plan authorization and
-never automatically applies unrelated settings. Legacy PyPI saved-plan invocation
+runs `scope=all` automatically on protected `main` pushes touching
+`config/github/**` or `.github/workflows/apply-repository-settings.yml` (where
+PyPI drift remains report-only; `reconcile-pypi.yml` owns PyPI environment
+writes). Legacy PyPI saved-plan invocation
 is still supported for existing repair receipts; it is not the normal path.
 
 Environment reads use the App token the reconcile or apply job already holds,
