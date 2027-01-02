@@ -17,7 +17,7 @@ test('settings apply triggers on path-filtered protected main pushes and manual 
   const triggerBlock = workflow.slice(workflow.indexOf('\non:'), workflow.indexOf('\npermissions:'));
   assert.match(triggerBlock, /\n  push:\n    branches: \[main\]\n    paths:\n      - 'config\/github\/\*\*'\n      - '\.github\/workflows\/apply-repository-settings\.yml'/);
   assert.match(triggerBlock, /\n  workflow_dispatch:\n    inputs:\n      scope:[\s\S]*\n      approved_pypi_digest:[\s\S]*\n      apply:/);
-  assert.doesNotMatch(workflow, /pull_request:|merge_group:/);
+  assert.doesNotMatch(workflow, /pull_request:|pull_request_target:|merge_group:/);
   assert.match(workflow, /github\.ref == 'refs\/heads\/main' && github\.ref_protected/);
   assert.ok(applyJob);
   assert.match(applyJob, /environment: repository-administration/);
@@ -27,7 +27,7 @@ test('settings apply triggers on path-filtered protected main pushes and manual 
   assert.match(readbackJob, /if: always\(\) && github\.ref == 'refs\/heads\/main' && github\.ref_protected && \(github\.event_name == 'push' \|\| inputs\.apply\)/);
   assert.ok(previewJob);
   assert.match(previewJob, /environment: repository-administration/);
-  assert.match(previewJob, /if: github\.event_name == 'workflow_dispatch' && inputs\.apply && inputs\.scope == 'pypi'/);
+  assert.match(previewJob, /- name: Validate prior PyPI preview authorization\n        if: github\.event_name == 'workflow_dispatch' && inputs\.apply && inputs\.scope == 'pypi'/);
   assert.match(workflow, /actions\/create-github-app-token@[0-9a-f]{40}/);
   assert.match(workflow, /persist-credentials: false/);
   assert.match(workflow, /permission-administration: write/);

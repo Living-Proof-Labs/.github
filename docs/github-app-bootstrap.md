@@ -63,10 +63,12 @@ The `.github` `main` branch requires 0 approving reviews. Ruleset 26190028,
 "Protect main: pull requests only", sets `required_approving_review_count` to 0
 and requires the merge queue plus the `Repository verification gate` check.
 The protection is that merge queue and required check, plus the main-only
-deployment branch rule. Anyone who can dispatch the workflow on `main` can run
-apply. Only `main` can use `REPO_ADMIN_APP_PRIVATE_KEY`.
-The preview job shows the dry run before apply is dispatched. The environment
-adds no reviewer.
+deployment branch rule. Anyone who can merge a change under `config/github/**`
+or `.github/workflows/apply-repository-settings.yml` onto `main`, or dispatch
+the workflow on `main`, can run apply. Only `main` can use
+`REPO_ADMIN_APP_PRIVATE_KEY`. On `push`, the preview job runs before apply in
+the same run; on manual dispatch, `apply=false` previews without applying. The
+environment adds no reviewer.
 
 The existing strict audit receives Administration write and
 Pages read to reveal managed ruleset data. The normal preview requests
@@ -94,7 +96,7 @@ in the canonical inventory, including Pages setup and HTTPS. Registration define
 the selection; adding a repository neither expands access nor writes PyPI
 environments in `all` mode (PyPI writes stay in `reconcile-pypi.yml`).
 
-Review the complete preview artifact and job summary, including unresolved
+For manual dispatch, review the complete preview artifact and job summary, including unresolved
 entries, before dispatching apply (`apply=true`) on `main`. The same source revision and
 saved plan are used for both jobs. Inventory, implementation, policy or revision
 changes refuse apply; changed writable repository evidence blocks that repository
@@ -132,7 +134,7 @@ and [installation guide](https://docs.github.com/en/apps/using-github-apps/insta
 
 An installation token from this App can read ruleset bypass actors and perform
 authorized settings changes. It is minted only in trusted-main audit code or
-the protected manual write workflow, never in a pull-request or fork workflow.
+the protected apply workflow, never in a pull-request or fork workflow.
 
 The normal workflow uses a bound inventory plan and never writes unknown
 immutable state. If additional authority makes previously unknown writable state

@@ -165,7 +165,7 @@ served from the published site. Publication remains separately authorized.
 | --- | --- | --- |
 | Pull-request report | Pull requests | Informational and secret-free; it never changes settings |
 | Strict audit | Trusted `main`, manual dispatch, and daily schedule | Fails for observable drift, access errors, or unverified required state |
-| Apply repository settings | Protected `main` push (`config/github/**` or workflow file) and manual dispatch | Previews every registered repository, applies its saved plan (`scope=all` on push, leaving PyPI environment writes to `reconcile-pypi.yml`; `apply=false`/`true` on manual dispatch), and reads back; both start from `main` with no required reviewers |
+| Apply repository settings | Protected `main` push (`config/github/**` or workflow file) and manual dispatch | Previews every registered repository, applies its saved plan (`scope=all` on push, leaving PyPI environment writes to `reconcile-pypi.yml`; `apply=false`/`true` on manual dispatch), and reads back; all jobs start from `main` with no required reviewers |
 
 Audits never auto-remediate drift. The apply workflow always previews first.
 Merging a change under `config/github/**` or to
