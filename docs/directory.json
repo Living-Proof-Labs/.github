@@ -332,7 +332,11 @@
     {
       "repository": "livingproof-template",
       "title": "Living Proof repository template",
-      "summary": "Boilerplate repository template for repositories that contribute to Living Proof verification"
+      "summary": "Boilerplate repository template for repositories that contribute to Living Proof verification",
+      "documentation": {
+        "label": "Reports",
+        "url": "https://docs.livingprooflabs.com/livingproof-template/"
+      }
     },
     {
       "repository": "verify-action",
