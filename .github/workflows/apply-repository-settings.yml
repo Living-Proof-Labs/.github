@@ -30,6 +30,7 @@ permissions:
 
 concurrency:
   group: repository-settings
+  queue: max
   cancel-in-progress: false
 
 jobs:
@@ -152,8 +153,8 @@ jobs:
           if-no-files-found: error
   readback:
     name: Read back reviewed settings scope
-    needs: apply
-    if: always() && github.ref == 'refs/heads/main' && github.ref_protected && (github.event_name == 'push' || inputs.apply)
+    needs: [preview, apply]
+    if: ${{ !cancelled() && (needs.apply.result == 'success' || needs.apply.result == 'failure') && github.ref == 'refs/heads/main' && github.ref_protected && (github.event_name == 'push' || inputs.apply) }}
     runs-on: ubuntu-latest
     environment: repository-administration
     steps:
