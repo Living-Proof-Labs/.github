@@ -397,7 +397,7 @@ describe('Strict queued required-check candidate', () => {
       [{ context: 'Gazebo verification gate', integration_id: 15368 }],
     );
     assert.deepEqual(enrolled.required_checks_by_repository[repo].required_status_checks, [{ context: 'Repository verification gate', integration_id: 15368 }]);
-    assert.deepEqual(Object.keys(enrolled.required_checks_by_repository).sort(), ['.github', ...GATED, 'livingproof-booster-t1', 'livingproof-evaluator-health', 'livingproof-sim-gazebo', 'livingproof-template', 'livingproof-unitree-g1', 'livingproof-unitree-go1', 'livingproof-venue-auditorium', 'verification-report-template'].sort());
+    assert.deepEqual(Object.keys(enrolled.required_checks_by_repository).sort(), ['.github', ...GATED, 'example-robotis-burger', 'livingproof-booster-t1', 'livingproof-evaluator-health', 'livingproof-sim-gazebo', 'livingproof-template', 'livingproof-unitree-g1', 'livingproof-unitree-go1', 'livingproof-venue-auditorium', 'verification-report-template'].sort());
     assert.deepEqual(proposal[repo].required_status_checks.map(c => c.context), ['checks', 'bundle-release-engine', 'renovate', 'verification']);
     validateRequiredChecks(candidate(), fleet);
   });
