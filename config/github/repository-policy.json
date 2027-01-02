@@ -194,6 +194,13 @@
       "strict_required_status_checks_policy": false,
       "do_not_enforce_on_create": false
     },
+    "livingproof-template": {
+      "required_status_checks": [
+        { "context": "Repository verification gate", "integration_id": 15368 }
+      ],
+      "strict_required_status_checks_policy": false,
+      "do_not_enforce_on_create": false
+    },
     "livingproof-unitree-g1": {
       "required_status_checks": [
         { "context": "Robot verification gate", "integration_id": 15368 }
@@ -290,6 +297,15 @@
       "min_entries_to_merge_wait_minutes": 0
     },
     "collaboration-guidelines": {
+      "check_response_timeout_minutes": 60,
+      "grouping_strategy": "ALLGREEN",
+      "max_entries_to_build": 5,
+      "max_entries_to_merge": 5,
+      "merge_method": "MERGE",
+      "min_entries_to_merge": 0,
+      "min_entries_to_merge_wait_minutes": 0
+    },
+    "example-robotis-burger": {
       "check_response_timeout_minutes": 60,
       "grouping_strategy": "ALLGREEN",
       "max_entries_to_build": 5,
@@ -443,6 +459,15 @@
       "min_entries_to_merge_wait_minutes": 0
     },
     "livingproof-sim-mujoco": {
+      "check_response_timeout_minutes": 60,
+      "grouping_strategy": "ALLGREEN",
+      "max_entries_to_build": 5,
+      "max_entries_to_merge": 5,
+      "merge_method": "MERGE",
+      "min_entries_to_merge": 0,
+      "min_entries_to_merge_wait_minutes": 0
+    },
+    "livingproof-template": {
       "check_response_timeout_minutes": 60,
       "grouping_strategy": "ALLGREEN",
       "max_entries_to_build": 5,

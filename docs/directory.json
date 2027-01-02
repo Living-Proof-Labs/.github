@@ -321,6 +321,20 @@
       }
     },
     {
+      "repository": "example-robotis-burger",
+      "title": "TurtleBot3 Burger example",
+      "summary": "Customer-style Living Proof verification example for ROBOTIS TurtleBot3 Burger in MuJoCo (simulation only)",
+      "documentation": {
+        "label": "Reports",
+        "url": "https://docs.livingprooflabs.com/example-robotis-burger/"
+      }
+    },
+    {
+      "repository": "livingproof-template",
+      "title": "Living Proof repository template",
+      "summary": "Boilerplate repository template for repositories that contribute to Living Proof verification"
+    },
+    {
       "repository": "verify-action",
       "title": "Verify Action",
       "summary": "Runs verification in GitHub Actions."

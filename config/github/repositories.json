@@ -4,6 +4,7 @@
   "repositories": [
     ".github",
     "collaboration-guidelines",
+    "example-robotis-burger",
     "living-proof-labs.github.io",
     "livingproof",
     "livingproof-booster-t1",
@@ -21,6 +22,7 @@
     "livingproof-sim",
     "livingproof-sim-gazebo",
     "livingproof-sim-mujoco",
+    "livingproof-template",
     "livingproof-unitree-g1",
     "livingproof-unitree-go1",
     "livingproof-venue-auditorium",
