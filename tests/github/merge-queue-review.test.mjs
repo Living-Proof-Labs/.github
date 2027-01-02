@@ -84,6 +84,7 @@ describe('Merge-queue review contracts', () => {
       'livingproof-worlds',
       'pypi-action',
       'release-action',
+      'release-qualification',
       'report-action',
       'robot-capability-specs',
       'verification-report-template',
@@ -136,7 +137,6 @@ describe('Merge-queue review contracts', () => {
     const pendingGate = {
       // The separate Health library still has no merge-group gate.
       'livingproof-health': 'left to Keel: no merge_group trigger and no completeness gate',
-      'release-qualification': 'qualification publishing has no merge_group completeness gate yet',
     };
     const queued = Object.keys(policy.merge_queue_by_repository);
     const enrolled = Object.keys(policy.required_checks_by_repository);
