@@ -36,7 +36,7 @@ test('settings apply triggers on path-filtered protected main pushes and manual 
 });
 
 test('readback runs only after apply succeeds or fails, never when preview fails or run is cancelled', () => {
-  const condition = readbackJob.match(/    if: \$\{\{ (.*) \}\}/)?.[1];
+  const condition = readbackJob.match(/\n    if: \$\{\{ (.*) \}\}/)?.[1];
   assert.ok(condition);
   const evalReadback = ({ cancelled, applyResult, ref = 'refs/heads/main', refProtected = true, eventName = 'push', inputsApply = false }) => {
     const terms = {
@@ -69,8 +69,11 @@ test('PR audit stays secret-free while trusted main audit waits for same-commit 
   assert.doesNotMatch(prAudit, /create-github-app-token|environment: repository-administration|secrets\./);
   assert.match(trustedAudit, /name: Strict repository settings audit[\s\S]*environment: repository-audit/);
   assert.match(trustedAudit, /timeout-minutes: 30/);
-  assert.match(trustedAudit, /permissions:\n      contents: read\n      actions: read\n/);
-  assert.doesNotMatch(trustedAudit, /concurrency:\s*\n\s*group:\s*repository-settings/, 'must not hold repository-settings while waiting for apply');
+  const permsBlock = trustedAudit.match(/\n    permissions:\n((?:      [a-z-]+: [a-z]+\n)+)/)?.[1] ?? '';
+  const perms = Object.fromEntries(permsBlock.trim().split('\n').map(line => line.trim().split(/:\s+/)));
+  assert.deepEqual(perms, { contents: 'read', actions: 'read' });
+  assert.doesNotMatch(trustedAudit, /^\s+concurrency:/m, 'must not hold a job-level concurrency lock while waiting for apply');
+  assert.match(trustedAudit, /fetch-depth: 0/);
   assert.match(trustedAudit, /actions\/create-github-app-token@[0-9a-f]{40}/);
   assert.match(verification, /github\.event_name != 'pull_request' && github\.event_name != 'merge_group' && github\.ref == 'refs\/heads\/main'/);
   const requireOutcomeIndex = trustedAudit.indexOf('Require same-commit reconciliation outcome');
@@ -81,6 +84,9 @@ test('PR audit stays secret-free while trusted main audit waits for same-commit 
   assert.match(waitStep, /if: github\.event_name == 'push'/);
   assert.match(waitStep, /run: node tools\/github\/wait-for-settings-apply\.mjs/);
   assert.match(waitStep, /GH_TOKEN: \$\{\{ github\.token \}\}/);
+  assert.match(waitStep, /GITHUB_REPOSITORY: \$\{\{ github\.repository \}\}/);
+  assert.match(waitStep, /GITHUB_EVENT_NAME: \$\{\{ github\.event_name \}\}/);
+  assert.match(waitStep, /GITHUB_SHA: \$\{\{ github\.sha \}\}/);
   assert.match(waitStep, /BEFORE_SHA: \$\{\{ github\.event\.before \}\}/);
 });
 

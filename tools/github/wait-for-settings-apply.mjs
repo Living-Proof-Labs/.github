@@ -43,8 +43,8 @@ export function shouldWaitForSettingsApply({ event, beforeSha, headSha, cwd = pr
   }
   try {
     execFile('git', ['cat-file', '-e', `${beforeSha}^{commit}`], { cwd, stdio: 'ignore' });
-    const output = execFile('git', ['diff', '--no-renames', '--name-only', beforeSha, headSha], { cwd, encoding: 'utf8' });
-    const matchedPaths = output.split('\n').map(line => line.trim()).filter(Boolean).filter(isSettingsApplyPath);
+    const output = execFile('git', ['-c', 'core.quotepath=false', 'diff', '--no-renames', '--name-only', '-z', beforeSha, headSha], { cwd, encoding: 'utf8' });
+    const matchedPaths = output.split('\0').filter(Boolean).filter(isSettingsApplyPath);
     if (matchedPaths.length > 0) return { wait: true, reason: 'matched-paths', matchedPaths };
     return { wait: false, reason: 'no-matching-paths', matchedPaths: [] };
   } catch {
@@ -60,8 +60,15 @@ function emitLog(log, message, token) {
   log(redactSecrets(message, token));
 }
 
+function isRateLimitForbidden(response) {
+  if (response.status !== 403) return false;
+  const remaining = response.headers?.get?.('x-ratelimit-remaining');
+  const retryAfter = response.headers?.get?.('retry-after');
+  return remaining === '0' || Boolean(retryAfter);
+}
+
 async function fetchMatchingRuns({ repository, sha, token, fetchImpl }) {
-  const url = `https://api.github.com/repos/${repository}/actions/workflows/${WORKFLOW_FILE}/runs?event=push&head_sha=${sha}&per_page=20`;
+  const url = `https://api.github.com/repos/${repository}/actions/workflows/${WORKFLOW_FILE}/runs?event=push&head_sha=${sha}&per_page=100`;
   const response = await fetchImpl(url, {
     method: 'GET',
     redirect: 'error',
@@ -73,22 +80,24 @@ async function fetchMatchingRuns({ repository, sha, token, fetchImpl }) {
       'User-Agent': USER_AGENT,
     },
   });
+  if (isRateLimitForbidden(response) || response.status === 429 || response.status >= 500) {
+    return { retryable: true, status: response.status, runs: [] };
+  }
   if (response.status === 401 || response.status === 403 || response.status === 404) {
-    const error = new Error(`Unable to read ${WORKFLOW_FILE} runs for ${repository} (HTTP ${response.status}); verify actions: read permission and workflow file name.`);
+    const error = new Error(redactSecrets(`Unable to read ${WORKFLOW_FILE} runs for ${repository} (HTTP ${response.status}); verify actions: read permission and workflow file name.`, token));
     error.nonRetryable = true;
     throw error;
   }
-  if (response.status === 429 || response.status >= 500) {
-    return { retryable: true, status: response.status, runs: [] };
-  }
   if (!response.ok) {
-    const error = new Error(`Unexpected HTTP ${response.status} while reading ${WORKFLOW_FILE} runs for ${repository}.`);
+    const error = new Error(redactSecrets(`Unexpected HTTP ${response.status} while reading ${WORKFLOW_FILE} runs for ${repository}.`, token));
     error.nonRetryable = true;
     throw error;
   }
   const payload = await response.json();
-  const rawRuns = Array.isArray(payload?.workflow_runs) ? payload.workflow_runs : [];
-  const runs = rawRuns.filter(run => run && run.head_sha === sha && run.event === 'push');
+  if (!payload || !Array.isArray(payload.workflow_runs)) {
+    return { retryable: true, error: 'malformed workflow_runs response', runs: [] };
+  }
+  const runs = payload.workflow_runs.filter(run => run && run.head_sha === sha && run.event === 'push');
   return { retryable: false, status: response.status, runs };
 }
 
@@ -116,7 +125,7 @@ export async function waitForSettingsApply({
     return { waited: false, reason: decision.reason, matchedPaths: decision.matchedPaths, runs: [] };
   }
   if (!REPO_PATTERN.test(repository ?? '')) {
-    throw new Error(`Expected GITHUB_REPOSITORY in owner/repo format; received ${String(repository ?? '')}.`);
+    throw new Error(redactSecrets(`Expected GITHUB_REPOSITORY in owner/repo format; received ${String(repository ?? '')}.`, token ?? ''));
   }
   if (!token) {
     throw new Error(`GH_TOKEN with actions: read is required to wait for ${WORKFLOW_FILE} on ${sha}.`);
@@ -180,19 +189,28 @@ export async function waitForSettingsApply({
         return { waited: false, reason: 'no-matching-run-found', matchedPaths: decision.matchedPaths, runs: [] };
       }
 
+      if (sawMatchingRun && elapsedMs >= timeoutMs) {
+        throw new Error(`Timed out after ${Math.round(elapsedMs / 1000)}s waiting for previously observed ${WORKFLOW_FILE} run on ${sha}: run is no longer listed.`);
+      }
+
       const deadlineMs = sawMatchingRun ? timeoutMs : discoveryMs;
       const waitMs = Math.min(pollIntervalMs, Math.max(0, deadlineMs - elapsedMs));
-      emitLog(log, `No push-triggered ${WORKFLOW_FILE} run visible yet for ${sha}; checking again in ${Math.round(waitMs / 1000)}s.`, token);
+      const waitingMessage = sawMatchingRun
+        ? `Previously observed ${WORKFLOW_FILE} run for ${sha} is temporarily absent; checking again in ${Math.round(waitMs / 1000)}s.`
+        : `No push-triggered ${WORKFLOW_FILE} run visible yet for ${sha}; checking again in ${Math.round(waitMs / 1000)}s.`;
+      emitLog(log, waitingMessage, token);
       await sleepImpl(waitMs);
       continue;
     }
 
-    const deadlineMs = sawMatchingRun ? timeoutMs : Math.max(discoveryMs, timeoutMs);
+    const deadlineMs = (sawMatchingRun || decision.reason === 'matched-paths') ? timeoutMs : Math.min(unknownDiscoveryMs, timeoutMs);
     if (elapsedMs >= deadlineMs) {
-      throw new Error(`Timed out after ${Math.round(elapsedMs / 1000)}s while polling ${WORKFLOW_FILE} for ${sha}${result.status ? ` (last HTTP ${result.status})` : result.error ? ` (${result.error})` : ''}.`);
+      const detail = result.status ? ` (last HTTP ${result.status})` : result.error ? ` (${result.error})` : '';
+      throw new Error(redactSecrets(`Timed out after ${Math.round(elapsedMs / 1000)}s while polling ${WORKFLOW_FILE} for ${sha}${detail}.`, token));
     }
     const waitMs = Math.min(pollIntervalMs, Math.max(0, deadlineMs - elapsedMs));
-    emitLog(log, `Transient error polling ${WORKFLOW_FILE} for ${sha}${result.status ? ` (HTTP ${result.status})` : result.error ? ` (${result.error})` : ''}; retrying in ${Math.round(waitMs / 1000)}s.`, token);
+    const detail = result.status ? ` (HTTP ${result.status})` : result.error ? ` (${result.error})` : '';
+    emitLog(log, `Transient error polling ${WORKFLOW_FILE} for ${sha}${detail}; retrying in ${Math.round(waitMs / 1000)}s.`, token);
     await sleepImpl(waitMs);
   }
 }
