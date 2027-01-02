@@ -23,8 +23,9 @@ test('settings apply triggers on path-filtered protected main pushes and manual 
   assert.match(applyJob, /environment: repository-administration/);
   assert.match(applyJob, /if: github\.ref == 'refs\/heads\/main' && github\.ref_protected && \(github\.event_name == 'push' \|\| inputs\.apply\)/);
   assert.ok(readbackJob);
+  assert.match(readbackJob, /needs: \[preview, apply\]/);
   assert.match(readbackJob, /environment: repository-administration/);
-  assert.match(readbackJob, /if: always\(\) && github\.ref == 'refs\/heads\/main' && github\.ref_protected && \(github\.event_name == 'push' \|\| inputs\.apply\)/);
+  assert.match(readbackJob, /if: \$\{\{ !cancelled\(\) && \(needs\.apply\.result == 'success' \|\| needs\.apply\.result == 'failure'\) && github\.ref == 'refs\/heads\/main' && github\.ref_protected && \(github\.event_name == 'push' \|\| inputs\.apply\) \}\}/);
   assert.ok(previewJob);
   assert.match(previewJob, /environment: repository-administration/);
   assert.match(previewJob, /- name: Validate prior PyPI preview authorization\n        if: github\.event_name == 'workflow_dispatch' && inputs\.apply && inputs\.scope == 'pypi'/);
@@ -34,16 +35,53 @@ test('settings apply triggers on path-filtered protected main pushes and manual 
   assert.doesNotMatch(workflow, /^\s+repositories:/m);
 });
 
-test('PR audit stays secret-free while trusted main audit is environment-gated', () => {
-  const prAudit = verification.match(/  repository-settings:[\s\S]*?(?=  trusted-repository-settings:)/)?.[0];
-  const trustedAudit = verification.match(/  trusted-repository-settings:[\s\S]*/)?.[0];
+test('readback runs only after apply succeeds or fails, never when preview fails or run is cancelled', () => {
+  const condition = readbackJob.match(/    if: \$\{\{ (.*) \}\}/)?.[1];
+  assert.ok(condition);
+  const evalReadback = ({ cancelled, applyResult, ref = 'refs/heads/main', refProtected = true, eventName = 'push', inputsApply = false }) => {
+    const terms = {
+      '!cancelled()': !cancelled,
+      "(needs.apply.result == 'success' || needs.apply.result == 'failure')": applyResult === 'success' || applyResult === 'failure',
+      "github.ref == 'refs/heads/main'": ref === 'refs/heads/main',
+      'github.ref_protected': refProtected,
+      "(github.event_name == 'push' || inputs.apply)": eventName === 'push' || inputsApply,
+    };
+    const parts = condition.split(' && ');
+    assert.deepEqual(parts, Object.keys(terms));
+    return parts.every(part => terms[part]);
+  };
+  assert.equal(evalReadback({ cancelled: false, applyResult: 'success' }), true);
+  assert.equal(evalReadback({ cancelled: false, applyResult: 'failure' }), true);
+  assert.equal(evalReadback({ cancelled: false, applyResult: 'skipped' }), false);
+  assert.equal(evalReadback({ cancelled: false, applyResult: 'cancelled' }), false);
+  assert.equal(evalReadback({ cancelled: true, applyResult: 'success' }), false);
+  assert.equal(evalReadback({ cancelled: true, applyResult: 'failure' }), false);
+  assert.equal(evalReadback({ cancelled: false, applyResult: 'success', eventName: 'workflow_dispatch', inputsApply: false }), false);
+  assert.equal(evalReadback({ cancelled: false, applyResult: 'success', eventName: 'workflow_dispatch', inputsApply: true }), true);
+});
+
+test('PR audit stays secret-free while trusted main audit waits for same-commit apply without deadlocking', () => {
+  const prAudit = verification.match(/  repository-settings:[\s\S]*?(?=  pypi-reconcile:)/)?.[0];
+  const trustedAudit = verification.match(/  trusted-repository-settings:[\s\S]*?(?=  app-bootstrap-tests:)/)?.[0];
   assert.ok(prAudit);
   assert.ok(trustedAudit);
   assert.match(prAudit, /name: Repository settings report\n    if: github\.event_name == 'pull_request' \|\| github\.event_name == 'merge_group'/);
   assert.doesNotMatch(prAudit, /create-github-app-token|environment: repository-administration|secrets\./);
   assert.match(trustedAudit, /name: Strict repository settings audit[\s\S]*environment: repository-audit/);
+  assert.match(trustedAudit, /timeout-minutes: 30/);
+  assert.match(trustedAudit, /permissions:\n      contents: read\n      actions: read\n/);
+  assert.doesNotMatch(trustedAudit, /concurrency:\s*\n\s*group:\s*repository-settings/, 'must not hold repository-settings while waiting for apply');
   assert.match(trustedAudit, /actions\/create-github-app-token@[0-9a-f]{40}/);
   assert.match(verification, /github\.event_name != 'pull_request' && github\.event_name != 'merge_group' && github\.ref == 'refs\/heads\/main'/);
+  const requireOutcomeIndex = trustedAudit.indexOf('Require same-commit reconciliation outcome');
+  const waitIndex = trustedAudit.indexOf('Wait for matching repository settings apply');
+  const tokenIndex = trustedAudit.indexOf('actions/create-github-app-token@');
+  assert.ok(requireOutcomeIndex > 0 && waitIndex > requireOutcomeIndex && tokenIndex > waitIndex, 'must check reconcile outcome and wait for apply before minting admin token');
+  const waitStep = trustedAudit.slice(waitIndex, tokenIndex);
+  assert.match(waitStep, /if: github\.event_name == 'push'/);
+  assert.match(waitStep, /run: node tools\/github\/wait-for-settings-apply\.mjs/);
+  assert.match(waitStep, /GH_TOKEN: \$\{\{ github\.token \}\}/);
+  assert.match(waitStep, /BEFORE_SHA: \$\{\{ github\.event\.before \}\}/);
 });
 
 test('daily strict audit is unattended while apply uses the main-only administration environment', () => {
@@ -62,9 +100,9 @@ test('daily strict audit is unattended while apply uses the main-only administra
 
 test('normal workflow reconciles full inventory through a saved plan with no scope checkboxes', () => {
   assert.doesNotMatch(workflow, /apply_pages|apply_main_ruleset|include_release_immutability|inputs.repository|inputs.mode|https-only/);
-  assert.match(previewJob, /--dry-run --plan-output artifacts\/settings-plan.json/);
+  assert.match(previewJob, /--dry-run --plan-output artifacts\/settings-plan\.json/);
   assert.match(previewJob, /POLICY_SCOPE: \$\{\{ github\.event_name == 'push' && 'all' \|\| inputs\.scope \}\}/);
-  assert.match(applyJob, /--apply --expected-plan artifacts\/preview\/settings-plan.json/);
+  assert.match(applyJob, /--apply --expected-plan artifacts\/preview\/settings-plan\.json/);
   assert.match(applyJob, /POLICY_SCOPE: \$\{\{ github\.event_name == 'push' && 'all' \|\| inputs\.scope \}\}/);
   assert.match(applyJob, /needs: preview/);
   assert.match(workflow, /ref: \$\{\{ github.sha \}\}/);
@@ -76,7 +114,7 @@ test('normal workflow reconciles full inventory through a saved plan with no sco
   assert.match(readbackJob, /POLICY_SCOPE: \$\{\{ github\.event_name == 'push' && 'all' \|\| inputs\.scope \}\}/);
   assert.match(readbackJob, /Strictly verify every registered repository\n        if: always\(\)/);
   assert.match(readbackJob, /--dry-run --fail-on-drift/);
-  assert.match(workflow, /concurrency:\n  group: repository-settings\n  cancel-in-progress: false/);
+  assert.match(workflow, /concurrency:\n  group: repository-settings\n  queue: max\n  cancel-in-progress: false/);
 });
 
 });

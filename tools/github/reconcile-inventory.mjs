@@ -195,7 +195,7 @@ export async function runInventory({ api, inventory, policy, revision, dryRun, e
     if (entry.ruleset?.write) result.changes.push({ setting: 'main_ruleset', current: entry.ruleset.before, desired: entry.ruleset.write.body });
     result.pages = entry.pages ?? { error: entry.pagesError };
     result.failures.push(...(entry.settings?.failures ?? []));
-    if (!dryRun && entry.pypi?.change) result.failures.push({ setting: 'environment.pypi', message: 'PyPI drift is report-only in all mode; use --pypi-only with --approved-digest from a prior approved preview.' });
+    if (!dryRun && entry.pypi?.change) result.failures.push({ setting: 'environment.pypi', message: 'PyPI drift is report-only in all mode; reconcile-pypi.yml owns automatic PyPI writes on protected main, or use --pypi-only with --approved-digest from a prior approved preview.' });
     if (entry.pypi?.blocked) result.failures.push({ setting: 'environment.pypi', message: entry.pypi.blocked });
     for (const key of ['settingsError', 'pagesError', 'rulesetError', 'pypiError']) if (entry[key]) result.failures.push({ setting: key, message: entry[key] });
     if (!dryRun && !equal(writablePlan(entry), writablePlan(expectedPlan.repositories.find(r => r.name === name)))) {

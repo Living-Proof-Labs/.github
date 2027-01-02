@@ -639,6 +639,6 @@ describe('Generic inventory keeps PyPI report-only', () => {
     assert.equal(reads,unavailable?0:22);
     assert.equal(applied.failures,unavailable?15:8);
     assert.ok(applied.repositories.every(r=>!r.failures.some(e=>e.setting==='plan')));
-    for(const r of applied.repositories.filter(r=>r.failures.length)) assert.match(JSON.stringify(r.failures),unavailable?/quota unavailable/:/report-only/);
+    for(const r of applied.repositories.filter(r=>r.failures.length)) assert.match(JSON.stringify(r.failures),unavailable?/quota unavailable/:/report-only in all mode; reconcile-pypi\.yml .*--approved-digest/);
   });
 });

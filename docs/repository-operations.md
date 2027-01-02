@@ -90,11 +90,18 @@ Merging a change under `config/github/**` or to
 `.github/workflows/apply-repository-settings.yml` onto protected `main`
 automatically runs **Apply repository settings** with `scope=all`: preview,
 apply the saved plan, and strict readback in one serialized run (sharing the
-`repository-settings` concurrency group with `reconcile-pypi.yml` so two runs
-never apply at the same time). PyPI environment writes remain owned by
-`reconcile-pypi.yml`; in `all` mode PyPI drift is report-only. If a change
-only modifies `config/github/pypi-activation.json`, `apply-repository-settings`
-may still report PyPI drift if it runs before `reconcile-pypi.yml` finishes.
+`repository-settings` concurrency group with `reconcile-pypi.yml` with
+`queue: max` and `cancel-in-progress: false` so back-to-back merges queue
+instead of cancelling pending runs, while `reconcile-pypi.yml` still refuses
+writes if protected `main` moved). Readback is skipped if preview fails or the
+run is cancelled, and still runs after apply succeeds or fails so partial write
+state is reported. On `push` to `main`, `Strict repository settings audit`
+waits for any same-commit `apply-repository-settings.yml` push run touching
+those paths before minting its audit token. PyPI environment writes remain
+owned by `reconcile-pypi.yml`; in `all` mode PyPI drift is report-only. If a
+change only modifies `config/github/pypi-activation.json`,
+`apply-repository-settings` may still report PyPI drift if it runs before
+`reconcile-pypi.yml` finishes.
 
 For manual reruns or read-only previews, open **Actions → Apply repository settings → Run workflow**
 on `main`. **Apply** defaults to false. **Scope** defaults to `pypi`, the bounded Python

@@ -11,7 +11,7 @@ test('only relevant protected main merges reconcile; manual repair/preview remai
  assert.match(verify,/needs: pypi-reconcile/);
  assert.match(verify,/PYPI_RECEIPT:/);
  assert.doesNotMatch(workflow,/pull_request:|pull_request_target|permission-pages|permission-actions|--expected-plan|--approved-digest/);
- assert.match(workflow,/group: repository-settings\n  cancel-in-progress: false/);
+ assert.match(workflow,/group: repository-settings\n  queue: max\n  cancel-in-progress: false/);
  assert.match(workflow,/needs.relevant.outputs.run == 'true'/);
  assert.match(workflow,/github.ref_protected/);
  assert.match(workflow,/ref: \$\{\{ github.sha \}\}/);
