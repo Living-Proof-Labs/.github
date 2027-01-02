@@ -86,18 +86,28 @@ It is dated evidence, not a current API measurement.
 
 ## Apply a reviewed change
 
-The following describes the legacy saved-plan repair workflow; normal PyPI
-reconciliation follows the protected-merge path in Python publication environments
-below. Open **Actions → Apply repository settings → Run workflow** on `main`.
-**Apply** defaults to false. **Scope** defaults to `pypi`, the bounded Python
-environment rollout described below; `all` explicitly selects the pre-existing
-full-inventory controller and requires separate authorization. There is no
+Merging a change under `config/github/**` or to
+`.github/workflows/apply-repository-settings.yml` onto protected `main`
+automatically runs **Apply repository settings** with `scope=all`: preview,
+apply the saved plan, and strict readback in one serialized run (sharing the
+`repository-settings` concurrency group with `reconcile-pypi.yml` so two runs
+never apply at the same time). PyPI environment writes remain owned by
+`reconcile-pypi.yml`; in `all` mode PyPI drift is report-only. If a change
+only modifies `config/github/pypi-activation.json`, `apply-repository-settings`
+may still report PyPI drift if it runs before `reconcile-pypi.yml` finishes.
+
+For manual reruns or read-only previews, open **Actions → Apply repository settings → Run workflow**
+on `main`. **Apply** defaults to false. **Scope** defaults to `pypi`, the bounded Python
+environment rollout described below; `all` selects the full-inventory
+controller (also used automatically on protected `main` pushes touching
+`config/github/**` or `.github/workflows/apply-repository-settings.yml`; merging
+the reviewed pull request is the approval). There is no
 repository selector. Full reconciliation includes general settings, sponsorships, known
 immutable-release state, Pages setup and HTTPS. Repository-specific HTTPS
 exceptions come from the local policy manifest with validated names and reasons.
 The `website` exemption leaves HTTPS unmanaged, never disabled.
 
-Review the JSON plan and per-repository summary before dispatching apply. A dispatch
+For a manual dispatch, review the JSON plan and per-repository summary before dispatching apply. A dispatch
 creates its own fresh preview; it does not reuse a previous run’s observed plan.
 For `pypi` apply, supply `approved_pypi_digest` from the prior read-only protected-main
 preview summary. The controller collects and compares the whole current batch to
@@ -141,8 +151,10 @@ task github:settings:reconcile -- --apply --expected-plan artifacts/settings-pla
 ```
 
 Preview and apply both use the `repository-administration` environment. It is
-restricted to `main` and has no required reviewers. Preview (`apply=false`) and
-apply (`apply=true`) both start from `main` without waiting for a reviewer.
+restricted to `main` and has no required reviewers. On manual dispatch, preview
+(`apply=false`) and apply (`apply=true`) both start from `main` without waiting
+for a reviewer; on `push` to protected `main`, preview, apply, and readback run
+in sequence in the same run.
 Preview requests a short-lived Administration write / Pages read token because
 GitHub withholds ruleset bypass actors without write-level access. Its planner
 disables REST writes and GraphQL mutations. Apply uses the same environment
@@ -150,9 +162,11 @@ with Pages write access. The `.github` `main` branch requires 0 approving
 reviews (ruleset 26190028, `required_approving_review_count` 0). The protection
 is the merge queue and the required `Repository verification gate` check, plus
 this main-only deployment branch rule: only `main` can use
-`REPO_ADMIN_APP_PRIVATE_KEY`. Anyone who can dispatch the workflow on `main`
-can run apply. The shared App key can mint broader tokens, so
-trusted-main access remains a security boundary; see the [App guide](github-app-bootstrap.md).
+`REPO_ADMIN_APP_PRIVATE_KEY`. Anyone who can merge a change under
+`config/github/**` or `.github/workflows/apply-repository-settings.yml` onto
+`main`, or dispatch the workflow on `main`, can run apply. The shared App key
+can mint broader tokens, so trusted-main access remains a security boundary;
+see the [App guide](github-app-bootstrap.md).
 
 Partial failures and certificate-not-ready remain unresolved, with a nonzero
 apply exit and full-inventory readback. JSON, JUnit and summaries are retained
@@ -206,8 +220,10 @@ artifacts for 14 days. The schedule is `16:17` Coordinated Universal Time
 (UTC): 02:17 Australian Eastern Standard Time or 03:17 Australian Eastern
 Daylight Time. GitHub cron does not track daylight-saving transitions.
 
-No audit auto-remediates drift. Review a policy change and use the manual apply
-workflow when a write is intended.
+No audit auto-remediates drift. Merging a reviewed change under
+`config/github/**` or `.github/workflows/apply-repository-settings.yml` onto
+protected `main` triggers the apply workflow automatically; manual dispatch
+remains available for reruns or previews.
 
 
 ## Required checks: capability and staged adoption
@@ -430,9 +446,13 @@ if protected main has moved before application.
 Manual dispatch of that workflow remains available for repair (`apply: true`)
 or read-only preview (the default). Local read-only inspection is
 `task github:settings:reconcile -- --pypi-only --dry-run`.
-The generic settings workflow retains its separate saved-plan authorization and
-never automatically applies unrelated settings. Legacy PyPI saved-plan invocation
-is still supported for existing repair receipts; it is not the normal path.
+The generic settings workflow retains its same-run saved-plan binding
+(`--expected-plan`) and runs `scope=all` automatically on protected `main`
+pushes touching `config/github/**` or
+`.github/workflows/apply-repository-settings.yml` (where PyPI drift remains
+report-only; `reconcile-pypi.yml` owns PyPI environment writes). Legacy PyPI
+saved-plan invocation is still supported for existing repair receipts; it is not
+the normal path.
 
 Environment reads use the App token the reconcile or apply job already holds,
 on GET requests only, after verifying active public repository identity and default branch

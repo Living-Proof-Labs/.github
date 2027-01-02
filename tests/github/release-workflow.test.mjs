@@ -175,8 +175,10 @@ test('only the shared engine tags or publishes; no other workflow reacts to a re
 
 test('publishing a release cannot reach the settings apply or any approval environment', () => {
   const apply = stripComments(read('.github/workflows/apply-repository-settings.yml'));
-  assert.match(apply, /^on:\n  workflow_dispatch:/m);
-  assert.doesNotMatch(apply.slice(apply.indexOf('\non:'), apply.indexOf('\npermissions:')), /\n  (push|release|workflow_run|workflow_call|schedule):/);
+  const applyOn = apply.slice(apply.indexOf('\non:'), apply.indexOf('\npermissions:'));
+  assert.match(applyOn, /^on:\n  push:\n    branches: \[main\]\n    paths:\n      - 'config\/github\/\*\*'\n      - '\.github\/workflows\/apply-repository-settings\.yml'\n  workflow_dispatch:/m);
+  assert.doesNotMatch(applyOn, /\n  (pull_request|pull_request_target|merge_group|release|create|workflow_run|workflow_call|schedule):/);
+  assert.doesNotMatch(applyOn, /^\s+tags(-ignore)?:/m);
   assert.doesNotMatch(stripComments(release), /environment|secrets|token/i);
   assert.doesNotMatch(stripComments(verify), /workflow_run|workflow_call:/);
 });

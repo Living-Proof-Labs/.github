@@ -2,6 +2,11 @@
 name: Apply repository settings
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'config/github/**'
+      - '.github/workflows/apply-repository-settings.yml'
   workflow_dispatch:
     inputs:
       scope:
@@ -30,12 +35,12 @@ concurrency:
 jobs:
   preview:
     name: Preview checked-in policy
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && github.ref_protected
     runs-on: ubuntu-latest
     environment: repository-administration
     steps:
       - name: Validate prior PyPI preview authorization
-        if: inputs.apply && inputs.scope == 'pypi'
+        if: github.event_name == 'workflow_dispatch' && inputs.apply && inputs.scope == 'pypi'
         shell: bash
         env:
           APPROVED_PYPI_DIGEST: ${{ inputs.approved_pypi_digest }}
@@ -74,7 +79,7 @@ jobs:
           task github:settings:reconcile -- "${scope[@]}" --dry-run --plan-output artifacts/settings-plan.json --summary-output artifacts/preview.md --report-output artifacts/preview.json --junit artifacts/settings-preview.xml | tee artifacts/preview.txt
         env:
           APPROVED_PYPI_DIGEST: ${{ inputs.approved_pypi_digest }}
-          POLICY_SCOPE: ${{ inputs.scope }}
+          POLICY_SCOPE: ${{ github.event_name == 'push' && 'all' || inputs.scope }}
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
       - name: Record preview result and require a complete plan
         if: always()
@@ -94,7 +99,7 @@ jobs:
   apply:
     name: Apply reviewed repository settings
     needs: preview
-    if: github.ref == 'refs/heads/main' && inputs.apply
+    if: github.ref == 'refs/heads/main' && github.ref_protected && (github.event_name == 'push' || inputs.apply)
     runs-on: ubuntu-latest
     environment: repository-administration
     steps:
@@ -130,7 +135,7 @@ jobs:
           task github:settings:reconcile -- "${scope[@]}" --apply --expected-plan artifacts/preview/settings-plan.json --summary-output artifacts/apply.md --report-output artifacts/apply.json --junit artifacts/settings-apply.xml | tee artifacts/apply.txt
         env:
           APPROVED_PYPI_DIGEST: ${{ inputs.approved_pypi_digest }}
-          POLICY_SCOPE: ${{ inputs.scope }}
+          POLICY_SCOPE: ${{ github.event_name == 'push' && 'all' || inputs.scope }}
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
       - name: Publish complete outcome summary
         if: always()
@@ -148,7 +153,7 @@ jobs:
   readback:
     name: Read back reviewed settings scope
     needs: apply
-    if: always() && github.ref == 'refs/heads/main' && inputs.apply
+    if: always() && github.ref == 'refs/heads/main' && github.ref_protected && (github.event_name == 'push' || inputs.apply)
     runs-on: ubuntu-latest
     environment: repository-administration
     steps:
@@ -178,7 +183,7 @@ jobs:
           task github:settings:reconcile -- "${scope[@]}" --dry-run --fail-on-drift --summary-output artifacts/readback.md --report-output artifacts/readback.json --junit artifacts/readback.xml
         env:
           APPROVED_PYPI_DIGEST: ${{ inputs.approved_pypi_digest }}
-          POLICY_SCOPE: ${{ inputs.scope }}
+          POLICY_SCOPE: ${{ github.event_name == 'push' && 'all' || inputs.scope }}
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
       - if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

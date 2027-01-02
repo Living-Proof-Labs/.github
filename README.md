@@ -165,10 +165,13 @@ served from the published site. Publication remains separately authorized.
 | --- | --- | --- |
 | Pull-request report | Pull requests | Informational and secret-free; it never changes settings |
 | Strict audit | Trusted `main`, manual dispatch, and daily schedule | Fails for observable drift, access errors, or unverified required state |
-| Apply repository settings | Manually dispatched trusted-main workflow | Previews every registered repository (`apply=false`), then applies its saved plan (`apply=true`); both start from `main` with no required reviewers |
+| Apply repository settings | Protected `main` push (`config/github/**` or workflow file) and manual dispatch | Previews every registered repository, applies its saved plan (`scope=all` on push, leaving PyPI environment writes to `reconcile-pypi.yml`; `apply=false`/`true` on manual dispatch), and reads back; all jobs start from `main` with no required reviewers |
 
-Audits never auto-remediate drift. The apply workflow always previews first;
-the only workflow choice is preview (`apply=false`) or apply (`apply=true`).
+Audits never auto-remediate drift. The apply workflow always previews first.
+Merging a change under `config/github/**` or to
+`.github/workflows/apply-repository-settings.yml` onto protected `main` runs
+preview, apply (`scope=all`), and readback automatically; manual dispatch
+remains available with `apply=false` (preview only) or `apply=true` (apply).
 Both start from `main`, and `repository-administration` has no required reviewers. Both use the complete
 checked-in inventory. The archived `unitree-foxglove-sdk` repository is outside
 the active settings inventory and remains available as a historical reference.

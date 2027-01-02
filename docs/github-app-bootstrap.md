@@ -63,10 +63,12 @@ The `.github` `main` branch requires 0 approving reviews. Ruleset 26190028,
 "Protect main: pull requests only", sets `required_approving_review_count` to 0
 and requires the merge queue plus the `Repository verification gate` check.
 The protection is that merge queue and required check, plus the main-only
-deployment branch rule. Anyone who can dispatch the workflow on `main` can run
-apply. Only `main` can use `REPO_ADMIN_APP_PRIVATE_KEY`.
-The preview job shows the dry run before apply is dispatched. The environment
-adds no reviewer.
+deployment branch rule. Anyone who can merge a change under `config/github/**`
+or `.github/workflows/apply-repository-settings.yml` onto `main`, or dispatch
+the workflow on `main`, can run apply. Only `main` can use
+`REPO_ADMIN_APP_PRIVATE_KEY`. On `push`, the preview job runs before apply in
+the same run; on manual dispatch, `apply=false` previews without applying. The
+environment adds no reviewer.
 
 The existing strict audit receives Administration write and
 Pages read to reveal managed ruleset data. The normal preview requests
@@ -83,14 +85,18 @@ malicious workflow code to `main` could misuse that token. Keep `main` write
 access limited to trusted maintainers and retain the selected-repository App
 installation scope.
 
-Then use **Actions → Apply repository settings → Run workflow** on `main`.
-The only input is **Apply**, false by default. Preview (`apply=false`) and
-apply (`apply=true`) both start from `main` with no required reviewers. Every
-run previews every repository
+Pushes to protected `main` that change `config/github/**` or
+`.github/workflows/apply-repository-settings.yml` automatically run preview,
+apply (`scope=all`), and readback in one workflow run. For manual reruns or
+read-only previews, use **Actions → Apply repository settings → Run workflow**
+on `main` (`scope` defaults to `pypi`, `apply` defaults to `false`). Preview
+(`apply=false`) and apply (`apply=true`) both start from `main` with no
+required reviewers. Every run previews every repository
 in the canonical inventory, including Pages setup and HTTPS. Registration defines
-the selection; adding a repository neither applies it nor expands access.
+the selection; adding a repository neither expands access nor writes PyPI
+environments in `all` mode (PyPI writes stay in `reconcile-pypi.yml`).
 
-Review the complete preview artifact and job summary, including unresolved
+For manual dispatch, review the complete preview artifact and job summary, including unresolved
 entries, before dispatching apply (`apply=true`) on `main`. The same source revision and
 saved plan are used for both jobs. Inventory, implementation, policy or revision
 changes refuse apply; changed writable repository evidence blocks that repository
@@ -128,7 +134,7 @@ and [installation guide](https://docs.github.com/en/apps/using-github-apps/insta
 
 An installation token from this App can read ruleset bypass actors and perform
 authorized settings changes. It is minted only in trusted-main audit code or
-the protected manual write workflow, never in a pull-request or fork workflow.
+the protected apply workflow, never in a pull-request or fork workflow.
 
 The normal workflow uses a bound inventory plan and never writes unknown
 immutable state. If additional authority makes previously unknown writable state
