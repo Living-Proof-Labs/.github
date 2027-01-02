@@ -265,6 +265,7 @@ and open its report. Then find the project for your part of the work.
 ### Demos, workflows, and CI actions
 
 - **Release qualification** — Qualifies release candidates across robot, simulator and scenario combinations before template promotion. [Reports](https://docs.livingprooflabs.com/release-qualification/docs/reports/index.html) · [GitHub](https://github.com/Living-Proof-Labs/release-qualification)
+- **Auditorium venue verification** — Venue-specific simulation proof of concept for auditorium navigation: worlds, scenarios, and evidence reports using Living Proof. [Reports](https://docs.livingprooflabs.com/livingproof-venue-auditorium/) · [GitHub](https://github.com/Living-Proof-Labs/livingproof-venue-auditorium)
 - **Verification report template** — Starter repository for verifying a robot in simulation and building reports with Living Proof. [Report](https://docs.livingprooflabs.com/verification-report-template/) · [GitHub](https://github.com/Living-Proof-Labs/verification-report-template)
 - **Verify Action** — Runs verification in GitHub Actions. [Docs](https://docs.livingprooflabs.com/verify-action/) · [GitHub](https://github.com/Living-Proof-Labs/verify-action)
 - **Report Action** — Publishes reports from stored verification results. [Docs](https://docs.livingprooflabs.com/report-action/) · [GitHub](https://github.com/Living-Proof-Labs/report-action)

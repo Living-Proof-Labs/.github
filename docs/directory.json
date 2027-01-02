@@ -312,6 +312,15 @@
       }
     },
     {
+      "repository": "livingproof-venue-auditorium",
+      "title": "Auditorium venue verification",
+      "summary": "Venue-specific simulation proof of concept for auditorium navigation: worlds, scenarios, and evidence reports using Living Proof",
+      "documentation": {
+        "label": "Reports",
+        "url": "https://docs.livingprooflabs.com/livingproof-venue-auditorium/"
+      }
+    },
+    {
       "repository": "verify-action",
       "title": "Verify Action",
       "summary": "Runs verification in GitHub Actions."
