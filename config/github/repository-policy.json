@@ -257,6 +257,13 @@
       "strict_required_status_checks_policy": false,
       "do_not_enforce_on_create": false
     },
+    "verification-report-template": {
+      "required_status_checks": [
+        { "context": "Verify and report", "integration_id": 15368 }
+      ],
+      "strict_required_status_checks_policy": false,
+      "do_not_enforce_on_create": false
+    },
     "verify-action": {
       "required_status_checks": [
         { "context": "Repository verification gate", "integration_id": 15368 }
