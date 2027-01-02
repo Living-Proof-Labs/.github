@@ -82,6 +82,7 @@ describe('Merge-queue review contracts', () => {
       'release-action',
       'report-action',
       'robot-capability-specs',
+      'verification-report-template',
       'verify-action',
       'website',
     ]);
@@ -132,7 +133,6 @@ describe('Merge-queue review contracts', () => {
       // The separate Health library still has no merge-group gate.
       'livingproof-health': 'left to Keel: no merge_group trigger and no completeness gate',
       'release-qualification': 'qualification publishing has no merge_group completeness gate yet',
-      'verification-report-template': 'manual customer example; no merge_group completeness gate',
     };
     const queued = Object.keys(policy.merge_queue_by_repository);
     const enrolled = Object.keys(policy.required_checks_by_repository);

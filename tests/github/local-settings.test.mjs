@@ -90,6 +90,9 @@ describe('Selected required-check enrollment', () => {
     }, 'livingproof-sim-gazebo': {
       required_status_checks: [{ context: 'Gazebo verification gate', integration_id: 15368 }],
       strict_required_status_checks_policy: false, do_not_enforce_on_create: false
+    }, 'verification-report-template': {
+      required_status_checks: [{ context: 'Verify and report', integration_id: 15368 }],
+      strict_required_status_checks_policy: false, do_not_enforce_on_create: false
     } });
     assert.deepEqual(merge_queue_by_repository, Object.fromEntries(inventory.repositories.map(name => [name, {
       check_response_timeout_minutes: 60, grouping_strategy: 'ALLGREEN',
